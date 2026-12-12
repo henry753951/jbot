@@ -1,0 +1,4 @@
+# Generated from contracts/. Resolve conflicts by running `just gen`, never by hand.
+pylib/gen/** linguist-generated=true
+dashboard/src/gen/** linguist-generated=true
+ios/Packages/JBotKit/Sources/JBotContracts/Generated/** linguist-generated=true
