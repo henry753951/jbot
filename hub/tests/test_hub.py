@@ -6,12 +6,14 @@ import jbot_hub.sync.hub
 from jbot import topics
 from jbot.topics import Kind, Owner, Topic
 from jbot.v1.calibration_pb2 import StartCalibration
-from jbot.v1.control_pb2 import SetEstop
+from jbot.v1.control_pb2 import ControlState, SetEstop
 from jbot.v1.drive_pb2 import DriveCommand, DriveParams, DriveState
 from jbot.v1.hub_pb2 import Peer, Presence
 from jbot.v1.perception_pb2 import CameraFrame, Detections
 from jbot.v1.spatial_pb2 import PhonePose
 from jbot.v1.sync_pb2 import (
+    CLOSE_CODE_SERVE_CONFLICT,
+    CLOSE_CODE_TOKEN_REJECTED,
     ROLE_DASHBOARD,
     ROLE_PHONE,
     ROLE_ROBOT,
@@ -28,6 +30,7 @@ from jbot.v1.sync_pb2 import (
     Serve,
     Subscribe,
     TimeSync,
+    Welcome,
 )
 from jbot_hub.sync import (
     MAX_DATAGRAM_BYTES,
@@ -44,19 +47,24 @@ class Client:
         self.received: list[Frame] = []
         self.streams: list[str | None] = []
         """For each received frame, the stream it supersedes older frames of."""
-        self.session = hub.connect(self._receive)
+        self.closed: tuple[int, str] | None = None
+        """The close code and reason the hub closed the connection with."""
+        self.session = hub.connect(self._receive, self._close)
 
     def _receive(self, data: bytes, stream: str | None) -> None:
         self.received.append(Frame.FromString(data))
         self.streams.append(stream)
 
+    def _close(self, code: int, reason: str) -> None:
+        self.closed = (code, reason)
+
     async def send(self, frame: Frame) -> None:
         await self.session.receive(frame.SerializeToString())
 
-    async def hello(self, role: Role) -> Frame:
-        """Say Hello and return the hub's Welcome."""
-        await self.send(Frame(hello=Hello(role=role, client_name=self.name)))
-        return self.received.pop()
+    async def hello(self, role: Role, token: str = "") -> Frame | None:
+        """Say Hello and return the hub's Welcome, or None when the hub refused it."""
+        await self.send(Frame(hello=Hello(role=role, client_name=self.name, token=token)))
+        return self.received.pop() if self.received else None
 
     async def subscribe(self, *names: str) -> None:
         await self.send(Frame(subscribe=Subscribe(topics=names)))
@@ -82,10 +90,16 @@ def hub(tmp_path: Path) -> Hub:
     return Hub(tmp_path)
 
 
-async def connected(hub: Hub, role: Role, name: str = "test") -> Client:
+async def connected(hub: Hub, role: Role, name: str = "test", token: str = "") -> Client:
     client = Client(hub, name)
-    await client.hello(role)
+    assert await client.hello(role, token) is not None
     return client
+
+
+async def welcome(client: Client, role: Role, token: str = "") -> Welcome:
+    frame = await client.hello(role, token)
+    assert frame is not None
+    return frame.welcome
 
 
 PARAMS = DriveParams(max_duty=0.3, command_timeout_ms=250)
@@ -290,16 +304,57 @@ async def test_pending_calls_fail_when_the_server_goes_away(hub: Hub) -> None:
     ]
 
 
-async def test_the_newest_server_of_a_command_gets_its_calls(hub: Hub) -> None:
-    old = await connected(hub, ROLE_ROBOT, name="old")
-    new = await connected(hub, ROLE_ROBOT, name="new")
-    for robot in (old, new):
-        await robot.send(Frame(serve=Serve(topics=["control/estop"])))
+async def test_a_second_identity_may_not_serve_a_command_that_is_served(hub: Hub) -> None:
+    first = await connected(hub, ROLE_ROBOT, name="jetbot")
+    await first.send(Frame(serve=Serve(topics=["control/estop", "calibration/start"])))
+    second = await connected(hub, ROLE_ROBOT, name="laptop")
     dashboard = await connected(hub, ROLE_DASHBOARD)
+    await dashboard.subscribe("hub/presence", "control/state")
 
+    await second.send(Frame(serve=Serve(topics=["control/set_mode", "control/estop"])))
+    await second.publish("control/state", ControlState().SerializeToString())
     await dashboard.call("control/estop", b"")
+    await dashboard.call("control/set_mode", b"", call_id=2)
 
-    assert (len(old.frames("call")), len(new.frames("call"))) == (0, 1)
+    assert second.closed == (
+        CLOSE_CODE_SERVE_CONFLICT,
+        "another robot 'jetbot' is already connected to this hub",
+    )
+    assert first.closed is None
+    assert [f.call.topic for f in first.frames("call")] == ["control/estop"]
+    assert second.frames("call") == []
+    assert dashboard.published("control/state") == []
+    presence = hub.retained(topics.HUB_PRESENCE)
+    assert presence is not None
+    assert [peer.name for peer in presence.peers] == ["jetbot", "test"]
+    assert [f.reply.error for f in dashboard.frames("reply")] == [
+        "nothing serves control/set_mode; is the robot connected?"
+    ]
+
+
+async def test_the_same_identity_serving_again_replaces_its_old_connection(hub: Hub) -> None:
+    old = await connected(hub, ROLE_ROBOT, name="jetbot")
+    await old.send(Frame(serve=Serve(topics=["control/estop"])))
+    dashboard = await connected(hub, ROLE_DASHBOARD)
+    await dashboard.call("control/estop", b"", call_id=1)
+
+    new = await connected(hub, ROLE_ROBOT, name="jetbot")
+    await new.send(Frame(serve=Serve(topics=["control/estop"])))
+    await old.send(Frame(reply=Reply(call_id=old.frames("call")[0].call.call_id, ok=True)))
+    await dashboard.call("control/estop", b"", call_id=2)
+
+    assert old.closed == (
+        CLOSE_CODE_SERVE_CONFLICT,
+        "a newer connection of robot 'jetbot' replaced this one",
+    )
+    assert new.closed is None
+    assert len(new.frames("call")) == 1
+    assert [f.reply for f in dashboard.frames("reply")] == [
+        Reply(call_id=1, ok=False, error="jetbot went away")
+    ]
+    presence = hub.retained(topics.HUB_PRESENCE)
+    assert presence is not None
+    assert [peer.name for peer in presence.peers] == ["test", "jetbot"]
 
 
 async def test_only_the_owner_role_may_serve_a_command(hub: Hub) -> None:
@@ -354,14 +409,14 @@ async def test_time_sync_echoes_the_client_clock_with_the_hub_clock(hub: Hub) ->
 
 
 async def test_hello_is_answered_with_a_session_token_and_the_udp_port(hub: Hub) -> None:
-    without_udp = await Client(hub).hello(ROLE_PHONE)
-    assert without_udp.welcome.udp_port == 0
+    without_udp = await welcome(Client(hub), ROLE_PHONE)
+    assert without_udp.udp_port == 0
 
     hub.open_datagrams(9999, lambda _frame, _address: None)
-    first = await Client(hub).hello(ROLE_PHONE)
-    second = await Client(hub).hello(ROLE_DASHBOARD)
-    assert first.welcome.udp_port == 9999
-    assert 0 != first.welcome.session_token != second.welcome.session_token != 0
+    first = await welcome(Client(hub), ROLE_PHONE)
+    second = await welcome(Client(hub), ROLE_DASHBOARD)
+    assert first.udp_port == 9999
+    assert 0 != first.session_token != second.session_token != 0
 
 
 class Datagrams:
@@ -391,7 +446,7 @@ async def pose_watcher(hub: Hub) -> Client:
 async def test_attached_sessions_exchange_streams_by_datagram(hub: Hub) -> None:
     datagrams = Datagrams(hub)
     phone = Client(hub, name="iphone")
-    token = (await phone.hello(ROLE_PHONE)).welcome.session_token
+    token = (await welcome(phone, ROLE_PHONE)).session_token
     await phone.subscribe("drive/state", "drive/params")
     phone.received.clear()
     robot = await connected(hub, ROLE_ROBOT)
@@ -428,7 +483,7 @@ async def test_stream_frames_too_large_for_a_datagram_take_the_session(hub: Hub)
     datagrams = Datagrams(hub)
     phone = await connected(hub, ROLE_PHONE)
     service = Client(hub)
-    token = (await service.hello(ROLE_SERVICE)).welcome.session_token
+    token = (await welcome(service, ROLE_SERVICE)).session_token
     await service.subscribe("camera/frame")
     datagrams.attach("service:1", token)
 
@@ -457,7 +512,7 @@ async def test_datagrams_from_unknown_tokens_and_garbage_are_dropped(hub: Hub) -
 async def test_datagram_publishes_follow_the_owner_rules(hub: Hub) -> None:
     datagrams = Datagrams(hub)
     dashboard = Client(hub)
-    token = (await dashboard.hello(ROLE_DASHBOARD)).welcome.session_token
+    token = (await welcome(dashboard, ROLE_DASHBOARD)).session_token
     watcher = await pose_watcher(hub)
 
     datagrams.attach("dashboard:1", token)
@@ -471,7 +526,7 @@ async def test_streams_fall_back_to_the_session_when_the_binding_expires(
 ) -> None:
     datagrams = Datagrams(hub)
     phone = Client(hub)
-    token = (await phone.hello(ROLE_PHONE)).welcome.session_token
+    token = (await welcome(phone, ROLE_PHONE)).session_token
     await phone.subscribe("drive/state")
     robot = await connected(hub, ROLE_ROBOT)
     monkeypatch.setattr(jbot_hub.sync.hub, "DATAGRAM_BINDING_TIMEOUT_S", 0.0)
@@ -486,7 +541,7 @@ async def test_streams_fall_back_to_the_session_when_the_binding_expires(
 async def test_closing_a_session_releases_its_datagram_address(hub: Hub) -> None:
     datagrams = Datagrams(hub)
     phone = Client(hub)
-    token = (await phone.hello(ROLE_PHONE)).welcome.session_token
+    token = (await welcome(phone, ROLE_PHONE)).session_token
     datagrams.attach("phone:1", token)
     phone.session.close()
     watcher = await pose_watcher(hub)
@@ -496,3 +551,68 @@ async def test_closing_a_session_releases_its_datagram_address(hub: Hub) -> None
     datagrams.publish("phone:1", "spatial/phone_pose", PhonePose().SerializeToString(), seq=2)
 
     assert watcher.published("spatial/phone_pose") == []
+
+
+TOKEN = "s3cret"
+
+
+@pytest.fixture
+def guarded(tmp_path: Path) -> Hub:
+    return Hub(tmp_path, token=TOKEN)
+
+
+async def test_a_hub_with_a_token_admits_only_clients_that_present_it(guarded: Hub) -> None:
+    dashboard = await connected(guarded, ROLE_DASHBOARD, name="dash", token=TOKEN)
+    await dashboard.subscribe("hub/presence")
+    without = Client(guarded, name="nobody")
+    wrong = Client(guarded, name="guesser")
+
+    assert await without.hello(ROLE_ROBOT) is None
+    assert await wrong.hello(ROLE_ROBOT, token="s3cres") is None
+    await wrong.publish("drive/state", DriveState().SerializeToString())
+    await wrong.send(Frame(serve=Serve(topics=["control/estop"])))
+    await dashboard.call("control/estop", b"")
+
+    assert without.closed == (CLOSE_CODE_TOKEN_REJECTED, "this hub requires an access token")
+    assert wrong.closed == (CLOSE_CODE_TOKEN_REJECTED, "access token rejected")
+    assert dashboard.closed is None
+    states = [Presence.FromString(p) for p in dashboard.published("hub/presence")]
+    assert [[peer.name for peer in state.peers] for state in states] == [["dash"]]
+    assert [f.reply.error for f in dashboard.frames("reply")] == [
+        "nothing serves control/estop; is the robot connected?"
+    ]
+
+
+async def test_a_client_presents_the_token_again_after_reconnecting(guarded: Hub) -> None:
+    first = await connected(guarded, ROLE_PHONE, name="iphone", token=TOKEN)
+    first.session.close()
+
+    again = await connected(guarded, ROLE_PHONE, name="iphone", token=TOKEN)
+
+    assert again.closed is None
+    presence = guarded.retained(topics.HUB_PRESENCE)
+    assert presence is not None
+    assert [peer.name for peer in presence.peers] == ["iphone"]
+
+
+async def test_a_hub_without_a_token_admits_any_hello(hub: Hub) -> None:
+    client = await connected(hub, ROLE_PHONE, token="whatever")
+    assert client.closed is None
+
+
+async def test_streams_by_datagram_need_a_session_that_presented_the_token(guarded: Hub) -> None:
+    datagrams = Datagrams(guarded)
+    phone = Client(guarded, name="iphone")
+    token = (await welcome(phone, ROLE_PHONE, TOKEN)).session_token
+    watcher = await connected(guarded, ROLE_DASHBOARD, name="watcher", token=TOKEN)
+    await watcher.subscribe("spatial/phone_pose")
+    refused = Client(guarded)
+    await refused.hello(ROLE_PHONE)
+
+    datagrams.attach("phone:1", token)
+    datagrams.publish("phone:1", "spatial/phone_pose", PhonePose().SerializeToString(), seq=1)
+    for guess in (0, token + 1):
+        datagrams.attach("stranger:1", guess)
+    datagrams.publish("stranger:1", "spatial/phone_pose", PhonePose().SerializeToString(), seq=1)
+
+    assert len(watcher.published("spatial/phone_pose")) == 1

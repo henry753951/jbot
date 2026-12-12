@@ -21,13 +21,13 @@ def sync_route(hub: Hub, path: str) -> WebSocketRoute:
     async def endpoint(websocket: WebSocket) -> None:
         await websocket.accept()
         outbox = _Outbox(websocket)
-        session = hub.connect(outbox.send)
+        session = hub.connect(outbox.send, outbox.close)
         forwarding = asyncio.create_task(outbox.forward())
         try:
             await _receive(websocket, session)
         except ProtocolError as error:
             log.warning("closing sync connection: %s", error)
-            outbox.close(reason=str(error))
+            outbox.close(status.WS_1008_POLICY_VIOLATION, str(error))
         finally:
             session.close()
             outbox.close()
@@ -63,14 +63,15 @@ class _Outbox:
         self._ordered = 0
         self._wakeup = asyncio.Event()
         self._closed = False
-        self._close_reason: str | None = None
+        self._close_code: int | None = None
+        self._close_reason = ""
 
     def send(self, frame: bytes, stream: str | None) -> None:
         if self._closed:
             return
         if stream is None:
             if self._ordered >= OUTBOX_LIMIT:
-                self.close(reason="client is not reading its frames")
+                self.close(status.WS_1008_POLICY_VIOLATION, "client is not reading its frames")
                 return
             self._order.append(frame)
             self._ordered += 1
@@ -80,11 +81,12 @@ class _Outbox:
             self._latest[stream] = frame
         self._wakeup.set()
 
-    def close(self, reason: str | None = None) -> None:
-        """Stop forwarding after the queued frames; with a reason, also close the socket."""
+    def close(self, code: int | None = None, reason: str = "") -> None:
+        """Stop forwarding after the queued frames; with a code, also close the socket."""
         if self._closed:
             return
         self._closed = True
+        self._close_code = code
         self._close_reason = reason
         self._wakeup.set()
 
@@ -104,7 +106,7 @@ class _Outbox:
                 await self._websocket.send_bytes(frame)
         except WebSocketDisconnect:
             return
-        if self._close_reason is not None:
+        if self._close_code is not None:
             # A close frame carries at most 123 bytes of reason.
             reason = self._close_reason.encode()[:123].decode(errors="ignore")
-            await self._websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason=reason)
+            await self._websocket.close(code=self._close_code, reason=reason)

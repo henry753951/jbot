@@ -1,3 +1,4 @@
+import hmac
 import itertools
 import logging
 import secrets
@@ -37,6 +38,10 @@ The second argument names the stream topic the frame carries, or is None for a f
 must arrive, in order. A newer frame of a stream topic supersedes an unsent older one: the
 transport should drop the older frame so a slow client gets the newest sample, not a backlog.
 """
+
+type Close = Callable[[int, str], None]
+"""Closes the connection to a remote client with a WebSocket close code and reason, after the
+frames already sent. Must not block."""
 
 type _SendDatagram = Callable[[bytes], None]
 
@@ -90,6 +95,7 @@ class _DatagramRoute:
 @dataclass(eq=False)
 class _Peer:
     send: Send
+    close: Close
     role: Owner | None = None
     identity: sync_pb2.Sender = field(default_factory=sync_pb2.Sender)
     connected_at_ns: int = 0
@@ -98,6 +104,8 @@ class _Peer:
     datagram: _DatagramRoute | None = None
     last_seq: dict[str, int] = field(default_factory=dict[str, int])
     subscriptions: set[str] = field(default_factory=set[str])
+    refused: bool = False
+    """Set once the hub closed the connection; frames still in flight are ignored."""
 
 
 @dataclass(frozen=True)
@@ -116,7 +124,9 @@ class Hub:
     itself and relays calls to the session that serves the command.
     """
 
-    def __init__(self, state_dir: Path) -> None:
+    def __init__(self, state_dir: Path, token: str | None = None) -> None:
+        """With a `token`, only clients whose Hello carries it may connect."""
+        self._token = token
         self._store = StateStore(state_dir)
         self._seq: dict[str, int] = {}
         self._retained: dict[str, sync_pb2.Publish] = {}
@@ -135,8 +145,8 @@ class Hub:
                 self._retained[topic.name] = self._stamp(topic, hub_now_ns(), payload, no_sender)
         self._publish_presence()
 
-    def connect(self, send: Send) -> Session:
-        peer = _Peer(send)
+    def connect(self, send: Send, close: Close) -> Session:
+        peer = _Peer(send, close)
         return Session(
             receive=lambda data: self._receive(peer, data),
             close=lambda: self._disconnect(peer),
@@ -239,6 +249,8 @@ class Hub:
                 route.send(frame)
 
     async def _receive(self, peer: _Peer, data: bytes) -> None:
+        if peer.refused:
+            return
         frame = _decode(sync_pb2.Frame, data)
         body = frame.WhichOneof("body")
         if body == "hello":
@@ -290,6 +302,13 @@ class Hub:
     def _hello(self, peer: _Peer, hello: sync_pb2.Hello) -> None:
         if peer.role is not None:
             raise ProtocolError("Hello was already sent")
+        if self._token is not None and not hmac.compare_digest(
+            hello.token.encode(), self._token.encode()
+        ):
+            reason = "access token rejected" if hello.token else "this hub requires an access token"
+            log.warning("refused %r: %s", hello.client_name, reason)
+            self._refuse(peer, sync_pb2.CLOSE_CODE_TOKEN_REJECTED, reason)
+            return
         role = _ROLES.get(hello.role)
         if role is None:
             raise ProtocolError(f"role {sync_pb2.Role.Name(hello.role)} cannot connect")
@@ -303,6 +322,11 @@ class Hub:
         peer.send(sync_pb2.Frame(welcome=welcome).SerializeToString(), None)
         self._peers[peer] = None
         self._publish_presence()
+
+    def _refuse(self, peer: _Peer, code: int, reason: str) -> None:
+        peer.refused = True
+        peer.close(code, reason)
+        self._disconnect(peer)
 
     def _note_round_trip(self, peer: _Peer, round_trip_us: int) -> None:
         if round_trip_us and round_trip_us != peer.round_trip_us:
@@ -409,15 +433,29 @@ class Hub:
                 raise ProtocolError(f"{topic.name} is a {topic.kind.value} topic, not a command")
             if topic.owner is not peer.role:
                 raise ProtocolError(f"only the {topic.owner.value} may serve {topic.name}")
+        servers = {
+            server
+            for topic in requested
+            if (server := self._servers.get(topic.name)) is not None and server is not peer
+        }
+        if other := next((s for s in servers if s.identity != peer.identity), None):
+            log.warning(
+                "refused %s: %s already serves these commands", _describe(peer), _describe(other)
+            )
+            self._refuse(
+                peer,
+                sync_pb2.CLOSE_CODE_SERVE_CONFLICT,
+                f"another {_describe(other)} is already connected to this hub",
+            )
+            return
+        for replaced in servers:
+            log.info("%s replaces its previous connection", _describe(peer))
+            self._refuse(
+                replaced,
+                sync_pb2.CLOSE_CODE_SERVE_CONFLICT,
+                f"a newer connection of {_describe(peer)} replaced this one",
+            )
         for topic in requested:
-            displaced = self._servers.get(topic.name)
-            if displaced is not None and displaced is not peer:
-                log.warning(
-                    "%s now serves %s instead of %s",
-                    peer.identity.name,
-                    topic.name,
-                    displaced.identity.name,
-                )
             self._servers[topic.name] = peer
 
     def _call(self, peer: _Peer, call: sync_pb2.Call) -> None:
@@ -451,6 +489,12 @@ class Hub:
     def _reply_to(self, call: _ForwardedCall, *, ok: bool, error: str) -> None:
         reply = sync_pb2.Reply(call_id=call.caller_call_id, ok=ok, error=error)
         call.caller.send(sync_pb2.Frame(reply=reply).SerializeToString(), None)
+
+
+def _describe(peer: _Peer) -> str:
+    """The peer as people know it, e.g. "robot 'jetbot'"."""
+    role = "client" if peer.role is None else peer.role.value
+    return f"{role} {peer.identity.name!r}"
 
 
 def _lookup(name: str) -> Topic[Message]:

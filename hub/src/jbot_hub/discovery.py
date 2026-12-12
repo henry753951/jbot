@@ -15,8 +15,9 @@ from zeroconf.asyncio import AsyncServiceInfo, AsyncZeroconf
 log = logging.getLogger(__name__)
 
 SERVICE_TYPE: Final = "_jbot._tcp.local."
-"""What `jbot_client.discovery` browses for. TXT keys: `path` (the WebSocket path) and `udp`
-(the UDP stream port, 0 without one); the SRV port is the WebSocket's."""
+"""What `jbot_client.discovery` browses for. TXT keys: `path` (the WebSocket path), `udp`
+(the UDP stream port, 0 without one) and `auth` (`token` when Hello must carry the access
+token, else `none`; never the token itself). The SRV port is the WebSocket's."""
 
 SYNC_PATH: Final = "/sync"
 
@@ -29,6 +30,7 @@ class Advertisement:
     """The address the server listens on; 0.0.0.0 advertises every LAN IPv4 address."""
     port: int
     """The WebSocket port."""
+    token_required: bool
 
 
 def default_name() -> str:
@@ -38,12 +40,16 @@ def default_name() -> str:
 @asynccontextmanager
 async def advertised(advertisement: Advertisement, udp_port: int) -> AsyncGenerator[None]:
     """Advertise the hub on the local network until the context exits."""
-    addresses = _addresses(advertisement.host)
+    addresses = lan_addresses(advertisement.host)
     info = AsyncServiceInfo(
         SERVICE_TYPE,
         f"{advertisement.name}.{SERVICE_TYPE}",
         port=advertisement.port,
-        properties={"path": SYNC_PATH, "udp": str(udp_port)},
+        properties={
+            "path": SYNC_PATH,
+            "udp": str(udp_port),
+            "auth": "token" if advertisement.token_required else "none",
+        },
         addresses=[socket.inet_aton(address) for address in addresses],
         server=f"{_short_hostname()}.local.",
     )
@@ -60,7 +66,8 @@ async def advertised(advertisement: Advertisement, udp_port: int) -> AsyncGenera
         await zeroconf.async_close()
 
 
-def _addresses(host: str) -> list[str]:
+def lan_addresses(host: str) -> list[str]:
+    """The IPv4 addresses clients reach a server listening on `host` at; loopback if none."""
     if host not in ("0.0.0.0", ""):
         return [host]
     lan = [

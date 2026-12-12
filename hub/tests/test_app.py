@@ -1,14 +1,23 @@
 import asyncio
+import contextlib
+import os
 import socket
+import sys
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 import uvicorn
 from starlette.testclient import TestClient
+from websockets.asyncio.client import connect
+from websockets.exceptions import ConnectionClosed
 
 from jbot.v1.drive_pb2 import DriveCommand, DriveParams, WheelDuty
 from jbot.v1.hub_pb2 import Presence
 from jbot.v1.sync_pb2 import (
+    CLOSE_CODE_TOKEN_REJECTED,
     ROLE_DASHBOARD,
     ROLE_PHONE,
     ROLE_ROBOT,
@@ -91,7 +100,7 @@ async def test_the_hub_is_found_by_clients_through_its_advertisement(tmp_path: P
         state_dir=tmp_path / "state",
         dashboard_dir=tmp_path / "missing",
         udp=("127.0.0.1", 0),
-        advertisement=Advertisement(name, "127.0.0.1", port),
+        advertisement=Advertisement(name, "127.0.0.1", port, token_required=True),
     )
     server = uvicorn.Server(uvicorn.Config(create_app(settings), log_level="warning"))
     serving = asyncio.create_task(server.serve(sockets=[listener]))
@@ -103,3 +112,93 @@ async def test_the_hub_is_found_by_clients_through_its_advertisement(tmp_path: P
         await serving
 
     assert hub.url == f"ws://127.0.0.1:{port}/sync"
+    assert hub.token_required
+
+
+@dataclass
+class CliRun:
+    port: int
+    stdout: str = ""
+    stderr: str = ""
+    """What the hub printed, once it has stopped."""
+
+
+@asynccontextmanager
+async def hub_cli(state_dir: Path, *args: str, token: str = "") -> AsyncIterator[CliRun]:
+    """`jbot-hub` on a free loopback port, listening, with `token` in JBOT_HUB_TOKEN."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        run = CliRun(probe.getsockname()[1])
+    hub = await asyncio.create_subprocess_exec(
+        *(str(Path(sys.executable).parent / "jbot-hub"), "--host", "127.0.0.1"),
+        *("--port", str(run.port), "--udp-port", "0", "--state-dir", str(state_dir), *args),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+        env={**os.environ, "JBOT_HUB_TOKEN": token},
+    )
+    try:
+        async with asyncio.timeout(TIMEOUT_S):
+            while True:
+                with contextlib.suppress(OSError):
+                    _, writer = await asyncio.open_connection("127.0.0.1", run.port)
+                    writer.close()
+                    break
+                await asyncio.sleep(0.1)
+        yield run
+    finally:
+        hub.terminate()
+        stdout, stderr = await hub.communicate()
+        run.stdout, run.stderr = stdout.decode(), stderr.decode()
+
+
+async def first_reply(port: int, token: str = "") -> Frame | int:
+    """The hub's answer to a dashboard's Hello: its first frame, or the close code."""
+    async with connect(f"ws://127.0.0.1:{port}/sync") as sync:
+        await sync.send(
+            Frame(
+                hello=Hello(role=ROLE_DASHBOARD, client_name="test", token=token)
+            ).SerializeToString()
+        )
+        try:
+            return Frame.FromString(await sync.recv(decode=False))
+        except ConnectionClosed as closed:
+            return 0 if closed.rcvd is None else closed.rcvd.code
+
+
+async def test_the_cli_with_a_token_admits_only_it_and_prints_the_dashboard_url(
+    tmp_path: Path,
+) -> None:
+    async with hub_cli(tmp_path, "--no-advertise", token="cli-token") as run:
+        assert await first_reply(run.port) == CLOSE_CODE_TOKEN_REJECTED
+        assert await first_reply(run.port, token="guess") == CLOSE_CODE_TOKEN_REJECTED
+        reply = await first_reply(run.port, token="cli-token")
+        assert isinstance(reply, Frame)
+        assert reply.HasField("welcome")
+
+    assert f"http://127.0.0.1:{run.port}/#token=cli-token" in run.stdout
+    assert "NO ACCESS TOKEN" not in run.stderr
+
+
+async def test_the_cli_without_a_token_admits_anyone_and_says_so(tmp_path: Path) -> None:
+    async with hub_cli(tmp_path, "--no-advertise") as run:
+        reply = await first_reply(run.port)
+        assert isinstance(reply, Frame)
+        assert reply.HasField("welcome")
+
+    assert "NO ACCESS TOKEN" in run.stderr
+
+
+async def test_the_cli_with_no_advertise_stays_off_mdns(tmp_path: Path) -> None:
+    silent, announced = (f"{kind} hub {uuid.uuid4().hex[:8]}" for kind in ("silent", "announced"))
+    seen: set[str] = set()
+    async with (
+        hub_cli(tmp_path / "silent", "--no-advertise", "--name", silent),
+        hub_cli(tmp_path / "announced", "--name", announced),
+        asyncio.timeout(TIMEOUT_S),
+    ):
+        async for hub in browse_hubs():
+            seen.add(hub.name)
+            if hub.name == announced:
+                break
+
+    assert silent not in seen
