@@ -26,6 +26,7 @@ import {
   boxRect,
   containRect,
   detectionLabel,
+  labelRect,
   pictureWithDetections,
   STALE_RESULT_MS,
 } from "./detectionOverlay";
@@ -136,7 +137,8 @@ export function CameraCard({ picture }: CameraCardProps) {
     if (!element || !context) return;
     let scheduled = 0;
     let staleTimer: ReturnType<typeof setTimeout> | undefined;
-    let font = "12px sans-serif";
+    let fontPx = 12;
+    let fontFamily = "sans-serif";
     let shownSize = "";
     let candidateSize = "";
     let sizeVotes = 0;
@@ -171,7 +173,10 @@ export function CameraCard({ picture }: CameraCardProps) {
       context.drawImage(shown.bitmap, area.x, area.y, area.width, area.height);
       const scale = window.devicePixelRatio;
       context.lineWidth = 2 * scale;
-      context.font = font;
+      // Labels shrink with a small picture (a thumbnail, a letterboxed odd
+      // shape), down to three quarters of the text size, so they do not bury it.
+      const labelPx = Math.round(Math.max(fontPx * 0.75, Math.min(fontPx, area.width / 18)));
+      context.font = `${String(labelPx)}px ${fontFamily}`;
       context.textBaseline = "top";
       for (const detection of detections) {
         if (detection.box === undefined) continue;
@@ -180,13 +185,14 @@ export function CameraCard({ picture }: CameraCardProps) {
         context.strokeRect(box.x, box.y, box.width, box.height);
         const label = detectionLabel(detection);
         const pad = 3 * scale;
-        const width = context.measureText(label).width + pad * 2;
-        const height = parseFloat(font) + pad * 2;
-        const top = box.y >= height ? box.y - height : box.y;
+        const tag = labelRect({ ...box, x: box.x - context.lineWidth / 2 }, area, {
+          width: context.measureText(label).width + pad * 2,
+          height: labelPx + pad * 2,
+        });
         context.fillStyle = boxColor;
-        context.fillRect(box.x - context.lineWidth / 2, top, width, height);
+        context.fillRect(tag.x, tag.y, tag.width, tag.height);
         context.fillStyle = labelInk;
-        context.fillText(label, box.x + pad - context.lineWidth / 2, top + pad);
+        context.fillText(label, tag.x + pad, tag.y + pad);
       }
       // Clear the boxes once they go stale, even if nothing else arrives.
       clearTimeout(staleTimer);
@@ -201,7 +207,8 @@ export function CameraCard({ picture }: CameraCardProps) {
       element.width = Math.round(element.clientWidth * scale);
       element.height = Math.round(element.clientHeight * scale);
       const style = getComputedStyle(element);
-      font = `${String(Math.round(parseFloat(style.fontSize) * scale))}px ${style.fontFamily}`;
+      fontPx = parseFloat(style.fontSize) * scale;
+      fontFamily = style.fontFamily;
       request();
     };
     draw.current = request;

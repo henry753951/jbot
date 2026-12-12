@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { HStack } from "@astryxdesign/core/HStack";
 import { InfoTip } from "@astryxdesign/core/InfoTip";
@@ -20,20 +20,16 @@ const DEFAULT_LIMITS: SpeedLimits = { linearMps: 0.2, angularRps: 1.5 };
 export function DrivePanel() {
   const connection = useConnectionState();
   const blocked = driveAvailability(useTopic(topics.controlState), usePresence());
-  const driveState = useTopic(topics.driveState);
   const [limits, setLimits] = useState(DEFAULT_LIMITS);
-  const [stick, setStick] = useState<Stick | null>(null);
+  // The stick moves at pointer rate; only holding it or letting go renders.
+  // Losing the right to drive unmounts the pad, which lets go.
+  const stick = useRef<Stick | null>(null);
+  const [isHeld, setIsHeld] = useState(false);
   const canDrive = connection === "connected" && blocked === null;
 
-  // Losing the right to drive drops the stick, so regaining it never resumes
-  // a drive nobody is holding.
-  const [couldDrive, setCouldDrive] = useState(canDrive);
-  if (canDrive !== couldDrive) {
-    setCouldDrive(canDrive);
-    setStick(null);
-  }
-
-  useDriveCommands(canDrive && stick !== null ? stickTwist(stick, limits) : null);
+  useDriveCommands(
+    canDrive && isHeld ? () => stickTwist(stick.current ?? { x: 0, y: 0 }, limits) : null,
+  );
 
   if (connection !== "connected") {
     return (
@@ -53,7 +49,12 @@ export function DrivePanel() {
         <EmptyState isCompact title={blocked.title} description={blocked.description} />
       ) : (
         <VStack gap={2} align="center">
-          <Joystick value={stick} onChange={setStick} isDisabled={false} />
+          <Joystick
+            onChange={(next) => {
+              stick.current = next;
+              setIsHeld(next !== null);
+            }}
+          />
           <HStack gap={1} align="center">
             <Text type="supporting">Hold and drag to drive</Text>
             <InfoTip
@@ -83,7 +84,7 @@ export function DrivePanel() {
           format={(value) => `${value.toFixed(2)} rad/s`}
         />
       </VStack>
-      <WheelReadout state={driveState} />
+      <WheelReadout />
     </VStack>
   );
 }

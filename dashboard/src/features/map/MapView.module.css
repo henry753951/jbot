@@ -20,9 +20,19 @@
   display: grid;
   min-height: 0;
   border-radius: inherit;
-  /* Orbit and zoom own the gesture on the scene; the page still scrolls from
-     everywhere else, which keeps the stacked phone layout scrollable. */
+  /* Orbit and zoom own the gesture on the scene. */
   touch-action: none;
+}
+
+/* Stacked, the room view is half the screen, so a vertical swipe on it
+   scrolls the page; sideways drags still orbit (or pan, from above) and two
+   fingers zoom and pan. OrbitControls sets touch-action inline on the canvas
+   wrapper, hence !important. */
+@media (max-width: 768px) {
+  .scene,
+  .scene div {
+    touch-action: pan-y !important;
+  }
 }
 
 .scene:focus-visible {

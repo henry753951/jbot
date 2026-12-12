@@ -56,7 +56,7 @@ function createPickState() {
     raycaster: new Raycaster(),
     anchor: new Vector3(),
     view: { camera: new Vector3(), focus: new Vector3() } satisfies PickView,
-    shown: { text: "", x: NaN, y: NaN, width: 0 },
+    shown: { text: "", x: NaN, y: NaN, width: 0, height: 0 },
   };
 }
 
@@ -92,6 +92,7 @@ function placeOverlay(
     element.textContent = text;
     shown.text = text;
     shown.width = element.offsetWidth;
+    shown.height = element.offsetHeight;
   }
   const anchor = pick.anchor.copy(pick.box.center);
   anchor.y += pick.box.halfHeight();
@@ -101,7 +102,8 @@ function placeOverlay(
     Math.max(((anchor.x + 1) / 2) * size.width, halfWidth),
     size.width - halfWidth,
   );
-  const y = Math.max(((1 - anchor.y) / 2) * size.height - TOOLTIP_GAP_PX, 0);
+  // The tooltip hangs above y; near the top edge it is held inside the view.
+  const y = Math.max(((1 - anchor.y) / 2) * size.height - TOOLTIP_GAP_PX, shown.height + 4);
   if (Math.abs(x - shown.x) < 0.5 && Math.abs(y - shown.y) < 0.5) return;
   shown.x = x;
   shown.y = y;

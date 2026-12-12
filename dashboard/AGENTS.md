@@ -47,7 +47,7 @@ needs a shared home, not a lint exception.
 | View pyramid corners, edges, floor section  | `viewRectangle`, `viewEdges`, `floorSection` in `src/scene/frustum`                          |
 | Camera picture on the view's far face       | `PhoneCamera` `picture` (`FacePicture`); `uprightTurns`, `farFaceUvs` in `src/scene/picture` |
 | Decoded camera frames, one decode for all   | `useCameraPicture(isShown)` (`CameraPicture`) in `features/map`                              |
-| Results matched to frames, box placement    | `pictureWithDetections`, `containRect`, `boxRect` in `features/map/detectionOverlay`         |
+| Results matched to frames, box placement    | `pictureWithDetections`, `containRect`, `boxRect`, `labelRect` in `map/detectionOverlay`     |
 | Edit `perception/config`, server available  | `editedConfig`, `effectiveConfig`, `inferenceService` in `features/map/perceptionConfig`     |
 | Hover, tap and keyboard picking             | `OrientedBox`, `PickTarget`, `pickNearest` in `src/scene/picking`                            |
 | Cutaway room and objects                    | `RoomLayout` in `src/scene`                                                                  |

@@ -13,7 +13,15 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { CalibrationPhase } from "../../gen/proto/jbot/v1/calibration_pb";
 import type { CalibrationStatus } from "../../gen/proto/jbot/v1/calibration_pb";
 import { TrackingState } from "../../gen/proto/jbot/v1/spatial_pb";
-import { topics, unixMsToNs, useCall, useConnectionState, useHubClock, useTopic } from "../../sync";
+import {
+  topics,
+  unixMsToNs,
+  useCall,
+  useConnectionState,
+  useHubClock,
+  useTopic,
+  useTopicSelector,
+} from "../../sync";
 import { calibrationAvailability } from "../../ui/control";
 import { NumericField } from "../../ui/NumericField";
 import { usePresence } from "../../ui/presence";
@@ -62,9 +70,11 @@ function ActiveRun({ status }: { status: CalibrationStatus }) {
 
 export function CalibrationPanel() {
   const status = useTopic(topics.calibrationStatus);
-  const tracking = useTopic(topics.spatialPhonePose)?.tracking;
+  // A selector: the pose arrives at 60 Hz, tracking changes rarely.
+  const tracking = useTopicSelector(topics.spatialPhonePose, (sample) => sample?.tracking);
   const connection = useConnectionState();
-  const blocked = calibrationAvailability(useTopic(topics.controlState), usePresence());
+  const presence = usePresence();
+  const blocked = calibrationAvailability(useTopic(topics.controlState), presence);
   const clock = useHubClock();
   const start = useCall(topics.calibrationStart);
   const cancel = useCall(topics.calibrationCancel);
@@ -76,7 +86,11 @@ export function CalibrationPanel() {
   const [isPending, startTransition] = useTransition();
 
   const phase = status?.phase ?? CalibrationPhase.UNSPECIFIED;
-  const isActive = phase === CalibrationPhase.SCHEDULED || phase === CalibrationPhase.RUNNING;
+  // The hub keeps the last status while the robot is away; a run it reported
+  // as under way is not, so it is not shown as live or offered to cancel.
+  const isRobotOnline = presence.robot !== undefined;
+  const isActive =
+    isRobotOnline && (phase === CalibrationPhase.SCHEDULED || phase === CalibrationPhase.RUNNING);
   const delaySeconds =
     START_DELAYS.find((option) => option.value === delay)?.seconds ?? customDelaySeconds;
   const isClockMissing = delaySeconds > 0 && clock === undefined;
@@ -124,13 +138,18 @@ export function CalibrationPanel() {
   return (
     <VStack padding={4} gap={5}>
       <HStack gap={2} align="center" justify="between">
-        <StatusLabel label={label} tone={tone} isPulsing={phase === CalibrationPhase.RUNNING} />
+        <StatusLabel
+          label={label}
+          tone={isRobotOnline ? tone : "neutral"}
+          isPulsing={isActive && phase === CalibrationPhase.RUNNING}
+        />
         <InfoTip label="About calibration" content={ABOUT} />
       </HStack>
 
       {status !== undefined && isActive && <ActiveRun status={status} />}
-      {phase === CalibrationPhase.FAILED && (
-        <Banner status="error" title="Calibration failed" description={status?.message} />
+      {/* The status above already says Failed; the robot's reason is enough under it. */}
+      {phase === CalibrationPhase.FAILED && status?.message !== "" && (
+        <Text type="supporting">{status?.message}</Text>
       )}
       {phase === CalibrationPhase.SUCCEEDED && <FittedResults message={status?.message ?? ""} />}
       {error !== undefined && (

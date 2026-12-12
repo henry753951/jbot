@@ -8,7 +8,13 @@ import { FrameSchema, Role } from "../gen/proto/jbot/v1/sync_pb";
 import type { Call, Frame, Publish, TimeSync } from "../gen/proto/jbot/v1/sync_pb";
 import { topics } from "../gen/topics";
 import { unixMsToNs, unixNsToMs } from "./hubClock";
-import { CALL_TIMEOUT_MS, CallError, SyncClient, TIME_SYNC_INTERVAL_MS } from "./SyncClient";
+import {
+  CALL_TIMEOUT_MS,
+  CallError,
+  MAX_UNANSWERED_TIME_SYNCS,
+  SyncClient,
+  TIME_SYNC_INTERVAL_MS,
+} from "./SyncClient";
 import type { SyncSocket } from "./SyncClient";
 
 type BodyCase = NonNullable<Frame["body"]["case"]>;
@@ -247,6 +253,25 @@ describe("SyncClient", () => {
     expect(sockets).toHaveLength(6);
   });
 
+  it("gives up on a hub that went silent without closing the socket, and reconnects", () => {
+    client.connect();
+    lastSocket().acceptConnection();
+    const silent = lastSocket();
+
+    // Anything arriving proves the hub is there.
+    vi.advanceTimersByTime(TIME_SYNC_INTERVAL_MS * MAX_UNANSWERED_TIME_SYNCS - 1);
+    silent.receivePublish("hub/presence", 1n, new Uint8Array());
+    vi.advanceTimersByTime(TIME_SYNC_INTERVAL_MS * (MAX_UNANSWERED_TIME_SYNCS - 1));
+    expect(client.connectionState).toBe("connected");
+
+    vi.advanceTimersByTime(TIME_SYNC_INTERVAL_MS * MAX_UNANSWERED_TIME_SYNCS);
+    expect(client.connectionState).toBe("disconnected");
+    expect(silent.isClosed).toBe(true);
+
+    vi.advanceTimersByTime(100);
+    expect(sockets).toHaveLength(2);
+  });
+
   it("stops reconnecting once closed", () => {
     client.connect();
     lastSocket().acceptConnection();
@@ -385,6 +410,17 @@ describe("SyncClient", () => {
 
       vi.advanceTimersByTime(TIME_SYNC_INTERVAL_MS);
       expect(lastSocket().sentBodies("timeSync")).toHaveLength(2);
+    });
+
+    it("reports its round trip to the hub once it has measured one", () => {
+      client.connect();
+      lastSocket().acceptConnection();
+      expect(lastSocket().lastSent("timeSync").roundTripUs).toBe(0);
+
+      answerTimeSync(lastSocket(), 0, 3, 5);
+      vi.advanceTimersByTime(TIME_SYNC_INTERVAL_MS);
+
+      expect(lastSocket().lastSent("timeSync").roundTripUs).toBeCloseTo(8_000, -2);
     });
 
     it("follows the sample with the shortest round trip", () => {

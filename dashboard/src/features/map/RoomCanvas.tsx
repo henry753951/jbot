@@ -7,7 +7,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import type { RoomMap } from "../../gen/proto/jbot/v1/spatial_pb";
 import { FloorGrid } from "../../scene/FloorGrid";
 import type { FieldOfView } from "../../scene/frustum";
-import { PhoneCamera } from "../../scene/PhoneCamera";
+import { GLYPH_FAR, GLYPH_NEAR, PhoneCamera } from "../../scene/PhoneCamera";
 import type { CameraPose } from "../../scene/PhoneCamera";
 import { RobotMarker } from "../../scene/RobotMarker";
 import type { GroundPose } from "../../scene/RobotMarker";
@@ -98,8 +98,19 @@ interface RoomCanvasProps {
 }
 
 const ROBOT_BOX = { offset: new Vector3(0, 0.1, 0.01), half: new Vector3(0.1, 0.1, 0.12) };
-// The camera glyph's box, generous so the small glyph is easy to hover.
-const PHONE_BOX = { offset: new Vector3(0, 0, -0.11), half: new Vector3(0.08, 0.06, 0.11) };
+
+/** The camera glyph's box: its view pyramid, plus a margin so the small glyph is easy to hover. */
+function phoneBox(fov: FieldOfView) {
+  const margin = 0.02;
+  return {
+    offset: new Vector3(0, 0, -(GLYPH_NEAR + GLYPH_FAR) / 2),
+    half: new Vector3(
+      GLYPH_FAR * Math.tan(fov.x / 2) + margin,
+      GLYPH_FAR * Math.tan(fov.y / 2) + margin,
+      (GLYPH_FAR - GLYPH_NEAR) / 2 + margin,
+    ),
+  };
+}
 
 export function RoomCanvas({
   map,
@@ -135,10 +146,10 @@ export function RoomCanvas({
             : cameraText.current;
         },
         object: camera,
-        ...PHONE_BOX,
+        ...phoneBox(fov),
       },
     ],
-    [],
+    [fov],
   );
   return (
     <Canvas

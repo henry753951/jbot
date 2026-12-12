@@ -8,16 +8,19 @@ import { topics, usePublish } from "../../sync";
 const COMMAND_PERIOD_MS = 50;
 
 /**
- * Publishes `twist` on drive/command at a steady rate while it is set, and a
- * zero twist as soon as it is cleared or the caller unmounts. The robot's
- * watchdog is the backstop for a lost connection, not the way to stop.
+ * While `currentTwist` is set, publishes what it returns on drive/command at
+ * a steady rate, so a changing stick costs no render; a zero twist goes out
+ * as soon as it is cleared or the caller unmounts. The robot's watchdog is
+ * the backstop for a lost connection, not the way to stop.
  */
-export function useDriveCommands(twist: Pick<Twist, "linearMps" | "angularRps"> | null) {
+export function useDriveCommands(
+  currentTwist: (() => Pick<Twist, "linearMps" | "angularRps">) | null,
+) {
   const publish = usePublish(topics.driveCommand);
-  const isDriving = twist !== null;
+  const isDriving = currentTwist !== null;
 
   const sendCurrent = useEffectEvent(() => {
-    if (twist !== null) publish({ target: { case: "twist", value: twist } });
+    if (currentTwist !== null) publish({ target: { case: "twist", value: currentTwist() } });
   });
 
   useEffect(() => {

@@ -51,6 +51,13 @@ interface PendingCall {
 
 export const CALL_TIMEOUT_MS = 5_000;
 export const TIME_SYNC_INTERVAL_MS = 2_000;
+/**
+ * TimeSync requests in a row that may go unanswered, with nothing else
+ * arriving either, before the connection counts as dead. A hub that vanished
+ * without closing the socket (Wi-Fi gone, laptop asleep) would otherwise
+ * look connected until TCP gives up, minutes later.
+ */
+export const MAX_UNANSWERED_TIME_SYNCS = 3;
 const MAX_CALL_ID = 0xffff_ffff;
 
 /** The hub's sync endpoint on the origin that served the page. */
@@ -78,6 +85,7 @@ export class SyncClient {
   #retryTimer: ReturnType<typeof setTimeout> | undefined;
   #timeSyncTimer: ReturnType<typeof setInterval> | undefined;
   #lastCallId = 0;
+  #unansweredTimeSyncs = 0;
   #isClosed = true;
 
   constructor(options: SyncClientOptions) {
@@ -242,8 +250,9 @@ export class SyncClient {
       .filter((entry) => entry.isSubscribed)
       .map((entry) => entry.topic.name);
     if (subscribed.length > 0) this.#sendSubscribe(subscribed);
+    this.#unansweredTimeSyncs = 0;
     this.#sendTimeSync();
-    this.#timeSyncTimer = setInterval(() => this.#sendTimeSync(), TIME_SYNC_INTERVAL_MS);
+    this.#timeSyncTimer = setInterval(() => this.#tick(), TIME_SYNC_INTERVAL_MS);
     this.#setState("connected");
   }
 
@@ -251,6 +260,7 @@ export class SyncClient {
     if (!(data instanceof ArrayBuffer)) {
       throw new TypeError("Sync hub sent a text message; the protocol is binary Frames only");
     }
+    this.#unansweredTimeSyncs = 0;
     const { body } = fromBinary(FrameSchema, new Uint8Array(data));
     switch (body.case) {
       case "publish": {
@@ -288,6 +298,16 @@ export class SyncClient {
     for (const listener of this.#clockListeners) listener();
   }
 
+  #tick(): void {
+    if (this.#unansweredTimeSyncs >= MAX_UNANSWERED_TIME_SYNCS) {
+      const socket = this.#socket;
+      this.#handleClose();
+      socket?.close();
+      return;
+    }
+    this.#sendTimeSync();
+  }
+
   #handleClose(): void {
     this.#detachSocket();
     this.#setState("disconnected");
@@ -319,7 +339,18 @@ export class SyncClient {
   }
 
   #sendTimeSync(): void {
-    this.#send({ body: { case: "timeSync", value: { clientSentNs: unixMsToNs(localNow()) } } });
+    this.#unansweredTimeSyncs += 1;
+    const roundTripMs = this.#clock.roundTripMs;
+    this.#send({
+      body: {
+        case: "timeSync",
+        value: {
+          clientSentNs: unixMsToNs(localNow()),
+          // Reported to the hub for hub/presence; zero until measured.
+          roundTripUs: roundTripMs === undefined ? 0 : Math.max(1, Math.round(roundTripMs * 1000)),
+        },
+      },
+    });
   }
 
   #send(frame: MessageInitShape<typeof FrameSchema>): void {

@@ -46,9 +46,15 @@ interface PhoneCameraProps {
 }
 
 const JUMP_M = 0.6;
-/** The glyph spans this much of the view in front of the lens, metres. */
+/**
+ * The glyph spans this much of the view in front of the lens, metres. Deep
+ * enough that the far face is about as wide as the robot (21 cm across the
+ * wheels with the iPhone wide camera), so it reads as a camera on a small
+ * robot rather than a screen beside it, and the picture on it stays legible
+ * at the closest orbit zoom.
+ */
 export const GLYPH_NEAR = 0.03;
-export const GLYPH_FAR = 0.38;
+export const GLYPH_FAR = 0.16;
 /** How far the floor footprint reaches, metres. */
 export const FOOTPRINT_RANGE_M = 2;
 const FLOOR_LIFT = 0.004;

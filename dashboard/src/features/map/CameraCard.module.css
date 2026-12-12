@@ -14,10 +14,15 @@
   width: min(560px, 100%);
 }
 
-/* On a phone the room view is short; the collapsed picture stays a thumbnail. */
+/* On a phone the room view is short; the collapsed picture stays a thumbnail
+   that leaves the robot in view, and the rates wait for the enlarged card. */
 @media (max-width: 480px) {
   .camera:not([data-expanded]) {
-    width: 200px;
+    width: 168px;
+  }
+
+  .camera:not([data-expanded]) .readout > * {
+    display: none;
   }
 }
 

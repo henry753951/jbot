@@ -6,20 +6,28 @@ import type { DriveKey, Stick } from "./stick";
 import styles from "./Joystick.module.css";
 
 interface JoystickProps {
-  /** Null while nothing holds the stick. */
-  value: Stick | null;
+  /** Every move of the stick, null when let go; also null on unmount. */
   onChange: (stick: Stick | null) => void;
-  isDisabled: boolean;
 }
 
 /**
  * A hold-to-drive pad: drag with any pointer, or focus it and hold WASD or the
  * arrow keys. Keys only count while the pad has focus, so typing elsewhere
  * never drives, and anything that takes focus away lets go of the stick.
+ * The knob follows the stick without rendering, so a drag costs no React work.
  */
-export function Joystick({ value, onChange, isDisabled }: JoystickProps) {
+export function Joystick({ onChange }: JoystickProps) {
   const pointerId = useRef<number | null>(null);
   const keys = useRef(new Set<DriveKey>());
+  const pad = useRef<HTMLDivElement>(null);
+  const knob = useRef<HTMLDivElement>(null);
+
+  function move(stick: Stick | null) {
+    const { x, y } = stick ?? { x: 0, y: 0 };
+    knob.current?.style.setProperty("translate", `${String(x * 75)}% ${String(-y * 75)}%`);
+    pad.current?.setAttribute("data-active", String(stick !== null));
+    onChange(stick);
+  }
 
   function keyStickOrNull(): Stick | null {
     return keys.current.size > 0 ? keysStick(keys.current) : null;
@@ -28,30 +36,41 @@ export function Joystick({ value, onChange, isDisabled }: JoystickProps) {
   function release() {
     pointerId.current = null;
     keys.current.clear();
-    onChange(null);
+    move(null);
   }
 
   function handlePointer(event: PointerEvent<HTMLDivElement>) {
-    const pad = event.currentTarget.getBoundingClientRect();
-    const radius = pad.width / 2;
-    onChange(
-      pointerStick(event.clientX - pad.left - radius, event.clientY - pad.top - radius, radius),
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const radius = bounds.width / 2;
+    move(
+      pointerStick(
+        event.clientX - bounds.left - radius,
+        event.clientY - bounds.top - radius,
+        radius,
+      ),
     );
   }
 
   function handlePointerEnd(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerId !== pointerId.current) return;
     pointerId.current = null;
-    onChange(keyStickOrNull());
+    move(keyStickOrNull());
   }
 
   function handleKey(event: KeyboardEvent<HTMLDivElement>, isDown: boolean) {
+    // macOS sends no keyup for a key released while Command is held, so a
+    // held drive key cannot be trusted once Command is involved.
+    if (event.metaKey || event.key === "Meta") {
+      keys.current.clear();
+      if (pointerId.current === null) move(null);
+      return;
+    }
     const key = driveKeyFor(event.code);
-    if (key === undefined || isDisabled) return;
+    if (key === undefined) return;
     event.preventDefault();
     if (isDown) keys.current.add(key);
     else keys.current.delete(key);
-    if (pointerId.current === null) onChange(keyStickOrNull());
+    if (pointerId.current === null) move(keyStickOrNull());
   }
 
   const releaseStick = useEffectEvent(release);
@@ -65,21 +84,21 @@ export function Joystick({ value, onChange, isDisabled }: JoystickProps) {
     return () => {
       window.removeEventListener("blur", handleBlur);
       document.removeEventListener("visibilitychange", handleVisibility);
+      releaseStick();
     };
   }, []);
 
-  const knob = value ?? { x: 0, y: 0 };
   return (
     <div
+      ref={pad}
       className={styles.pad}
       role="application"
       aria-roledescription="drive pad"
       aria-label="Drive pad. Hold and drag, or hold W A S D or the arrow keys while it has focus."
-      aria-disabled={isDisabled}
-      tabIndex={isDisabled ? -1 : 0}
-      data-active={value !== null}
+      tabIndex={0}
+      data-active={false}
       onPointerDown={(event) => {
-        if (isDisabled || pointerId.current !== null) return;
+        if (pointerId.current !== null) return;
         event.currentTarget.setPointerCapture(event.pointerId);
         event.currentTarget.focus();
         pointerId.current = event.pointerId;
@@ -92,17 +111,14 @@ export function Joystick({ value, onChange, isDisabled }: JoystickProps) {
       onPointerCancel={handlePointerEnd}
       onLostPointerCapture={handlePointerEnd}
       onKeyDown={(event) => {
-        if (!event.repeat) handleKey(event, true);
+        if (!event.repeat || event.metaKey) handleKey(event, true);
         else if (driveKeyFor(event.code) !== undefined) event.preventDefault();
       }}
       onKeyUp={(event) => handleKey(event, false)}
       onBlur={release}
       onContextMenu={(event) => event.preventDefault()}
     >
-      <div
-        className={styles.knob}
-        style={{ translate: `${String(knob.x * 75)}% ${String(-knob.y * 75)}%` }}
-      />
+      <div ref={knob} className={styles.knob} />
     </div>
   );
 }

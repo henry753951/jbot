@@ -9,6 +9,7 @@ import { Square } from "lucide-react";
 import { topics, useCall, useConnectionState, usePublish, useTopic } from "../sync";
 import { estopDescription, isEstopped } from "./control";
 import { engageEstop, isStopShortcut, releaseEstop } from "./estop";
+import { usePresence } from "./presence";
 import styles from "./StopButton.module.css";
 
 function StopSign(props: SVGProps<SVGSVGElement>) {
@@ -29,11 +30,15 @@ export function StopButton() {
   const control = useTopic(topics.controlState);
   const publishDrive = usePublish(topics.driveCommand);
   const callEstop = useCall(topics.controlEstop);
+  const isRobotOnline = usePresence().robot !== undefined;
   const showToast = useToast();
   const [isConfirming, setIsConfirming] = useState(false);
   const [isReleasing, startRelease] = useTransition();
   const isConnected = connection === "connected";
   const isLatched = isConnected && control !== undefined && isEstopped(control);
+  // Released elsewhere (the phone, another dashboard) while the confirm was
+  // open: drop it, or the next e-stop would open it unasked.
+  if (!isLatched && isConfirming) setIsConfirming(false);
 
   async function stop() {
     try {
@@ -41,7 +46,9 @@ export function StopButton() {
     } catch (error) {
       showToast({
         type: "error",
-        body: `Motors zeroed, but the e-stop did not latch: ${errorMessage(error)}`,
+        body: isRobotOnline
+          ? `Motors zeroed, but the e-stop did not latch: ${errorMessage(error)}`
+          : "The robot is offline, so the e-stop did not latch. Its watchdog keeps the motors stopped.",
         uniqueID: "estop-failed",
       });
     }

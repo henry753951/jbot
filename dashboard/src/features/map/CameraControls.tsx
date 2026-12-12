@@ -9,6 +9,8 @@ import { angleDelta } from "../../scene/motion";
 import { placeCamera } from "./framing";
 import type { CameraView } from "./framing";
 
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
 interface CameraControlsProps {
   bounds: Box3;
   frameKey: string;
@@ -99,7 +101,8 @@ export function CameraControls({
       }
     }
     if (!flight.active && !following) return;
-    const t = 1 - Math.exp(-Math.min(delta, 0.04) * 10);
+    // With reduced motion, view changes and follow cut instead of flying.
+    const t = reducedMotion.matches ? 1 : 1 - Math.exp(-Math.min(delta, 0.04) * 10);
     offset.subVectors(camera.position, orbit.target);
     if (flight.active) {
       const current = flight.orbit.setFromVector3(offset);
@@ -139,7 +142,7 @@ export function CameraControls({
     <OrbitControls
       ref={controls}
       makeDefault
-      enableDamping
+      enableDamping={!reducedMotion.matches}
       dampingFactor={0.12}
       enableRotate={!top}
       enablePan={!follow}

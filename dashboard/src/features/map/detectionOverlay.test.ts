@@ -2,7 +2,13 @@ import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 
 import { BoundingBoxSchema, DetectionSchema } from "../../gen/proto/jbot/v1/perception_pb";
-import { boxRect, containRect, detectionLabel, pictureWithDetections } from "./detectionOverlay";
+import {
+  boxRect,
+  containRect,
+  detectionLabel,
+  labelRect,
+  pictureWithDetections,
+} from "./detectionOverlay";
 
 const box = create(BoundingBoxSchema, { x: 0.25, y: 0.5, width: 0.5, height: 0.25 });
 const person = create(DetectionSchema, {
@@ -99,5 +105,33 @@ describe("boxes on the displayed picture", () => {
     expect(detectionLabel(create(DetectionSchema, { classId: 7, confidence: 0.5 }))).toBe(
       "class 7 50%",
     );
+  });
+});
+
+describe("label placement", () => {
+  // A portrait picture letterboxed in a landscape frame.
+  const picture = { x: 100, y: 0, width: 150, height: 200 };
+  const size = { width: 60, height: 16 };
+
+  it("sits on the box's top edge", () => {
+    expect(labelRect({ x: 120, y: 50, width: 40, height: 40 }, picture, size)).toEqual({
+      x: 120,
+      y: 34,
+      ...size,
+    });
+  });
+
+  it("goes inside a box that touches the top of the picture", () => {
+    expect(labelRect({ x: 120, y: 4, width: 40, height: 40 }, picture, size).y).toBe(4);
+  });
+
+  it("stays inside the picture's right edge, not on the letterbox", () => {
+    expect(labelRect({ x: 230, y: 50, width: 20, height: 40 }, picture, size).x).toBe(190);
+  });
+
+  it("starts at the picture's left edge when wider than the room to its right", () => {
+    expect(
+      labelRect({ x: 110, y: 50, width: 20, height: 40 }, picture, { ...size, width: 200 }).x,
+    ).toBe(100);
   });
 });

@@ -4,7 +4,8 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 
-import type { DriveState } from "../../gen/proto/jbot/v1/drive_pb";
+import { topics, useTopic } from "../../sync";
+import { usePresence } from "../../ui/presence";
 import { watchdogStoppedMotion } from "./watchdog";
 import styles from "./WheelReadout.module.css";
 
@@ -37,18 +38,20 @@ function WheelBar({ side, duty }: { side: string; duty: number }) {
 
 /**
  * What the motors are being driven at, as one bar per wheel centred on zero:
- * up is forward. A quiet line until the robot reports anything.
+ * up is forward. Subscribes on its own, so motor reports at command rate
+ * render only this. Nothing until the robot reports, and nothing while it is
+ * offline: its last report is not what the wheels are doing now.
  */
-export function WheelReadout({ state }: { state: DriveState | undefined }) {
+export function WheelReadout() {
+  const state = useTopic(topics.driveState);
+  const isRobotOnline = usePresence().robot !== undefined;
   const [previous, setPrevious] = useState(state);
   const [isWatchdogStop, setIsWatchdogStop] = useState(false);
   if (state !== previous) {
     setPrevious(state);
     setIsWatchdogStop(watchdogStoppedMotion(previous, state, isWatchdogStop));
   }
-  if (state === undefined) {
-    return <Text type="supporting">No motor report from the robot yet.</Text>;
-  }
+  if (state === undefined || !isRobotOnline) return null;
   return (
     <VStack gap={2} align="center">
       <HStack gap={6} justify="center">

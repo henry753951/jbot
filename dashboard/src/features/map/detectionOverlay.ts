@@ -63,6 +63,18 @@ export function boxRect(box: BoundingBox, picture: Rect): Rect {
   };
 }
 
+/**
+ * Where a box's label of `size` goes: on top of the box's top edge, or just
+ * inside it when the box touches the picture's top; moved left so it never
+ * runs past the picture's right edge, where the card would cut it off or it
+ * would sit on the letterbox.
+ */
+export function labelRect(box: Rect, picture: Rect, size: { width: number; height: number }): Rect {
+  const y = box.y - picture.y >= size.height ? box.y - size.height : box.y;
+  const x = Math.max(picture.x, Math.min(box.x, picture.x + picture.width - size.width));
+  return { x, y, ...size };
+}
+
 /** "person 87%". */
 export function detectionLabel({ label, classId, confidence }: Detection): string {
   return `${label === "" ? `class ${String(classId)}` : label} ${String(Math.round(confidence * 100))}%`;
