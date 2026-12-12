@@ -1,0 +1,7 @@
+// Bundle identifier and signing team. Each developer overrides these in
+// ios/Local.xcconfig (not committed); see Local.xcconfig.example.
+JBOT_BUNDLE_ID = dev.jbot.app
+
+#include? "../Local.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = $(JBOT_BUNDLE_ID)

@@ -1,0 +1,66 @@
+import SwiftUI
+
+/// Circular clear-glass button showing only an SF Symbol, for controls floating
+/// over the camera or map. `title` is the accessibility label and the label
+/// shown by large content viewer.
+public struct GlassIconButton: View {
+    private let title: LocalizedStringKey
+    private let systemImage: String
+    private let action: () -> Void
+
+    public init(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) {
+        self.title = title
+        self.systemImage = systemImage
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.iconOnly)
+                .font(.title3.weight(.medium))
+        }
+        .buttonStyle(.glass(.clear))
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
+        .modifier(HUDChrome())
+    }
+}
+
+/// The main action over the camera or map, as a glass capsule.
+public struct GlassCapsuleButton: View {
+    private let title: LocalizedStringKey
+    private let systemImage: String
+    private let action: () -> Void
+
+    public init(_ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void) {
+        self.title = title
+        self.systemImage = systemImage
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.headline)
+                .padding(.horizontal, Spacing.small)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .modifier(HUDChrome())
+    }
+}
+
+#Preview {
+    VStack(spacing: Spacing.xLarge) {
+        HStack(spacing: Spacing.large) {
+            GlassIconButton("Menu", systemImage: "sidebar.left") {}
+            GlassIconButton("Settings", systemImage: "gearshape") {}
+        }
+        GlassCapsuleButton("Scan Room", systemImage: "viewfinder") {}
+    }
+    .padding(Spacing.xLarge)
+    .background(.indigo.gradient)
+    .preferredColorScheme(.dark)
+}

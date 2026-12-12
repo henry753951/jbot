@@ -1,0 +1,93 @@
+name: JBot
+
+options:
+  bundleIdPrefix: dev.jbot
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+
+packages:
+  JBotKit:
+    path: Packages/JBotKit
+
+settings:
+  base:
+    SWIFT_VERSION: "6"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  JBot:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      # Ultralytics YOLO26n, AGPL-3.0 like the rest of Ultralytics (see
+      # inference/AGENTS.md); shipping it outside the AGPL needs an Ultralytics
+      # Enterprise licence. Xcode compiles it to yolo26n.mlmodelc.
+      - Resources/Models/yolo26n.mlpackage
+      # Ultralytics' sample images (AGPL-3.0 too): the simulator's camera.
+      - path: Resources/SimulatorFrames
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: JBotKit
+        products:
+          - JBotContracts
+          - JBotSync
+          - JBotSpatial
+          - JBotPerception
+          - JBotDesign
+          - JBotMap
+          - FeatureHome
+          - FeatureSidebar
+          - FeatureSettings
+          - FeatureCalibration
+          - FeatureScan
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: JBot
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSCameraUsageDescription: JBot uses the camera to scan the room and track where the robot is.
+        NSLocalNetworkUsageDescription: JBot finds and connects to the robot's hub on your local network.
+        NSBonjourServices:
+          - _jbot._tcp
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        # The model is loaded by URL with MLModel; no generated class.
+        COREML_CODEGEN_LANGUAGE: None
+
+schemes:
+  JBot:
+    build:
+      targets:
+        JBot: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - package: JBotKit/JBotSyncTests
+        - package: JBotKit/JBotSpatialTests
+        - package: JBotKit/JBotPerceptionTests
+        - package: JBotKit/JBotMapTests
