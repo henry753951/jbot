@@ -1,0 +1,84 @@
+[project]
+name = "jbot-hub"
+version = "0.1.0"
+description = "JBot sync hub: topic routing, retained state, presence, mDNS advertisement and the dashboard's static files."
+requires-python = ">=3.12"
+# Standalone mode runs the hub on the JetBot too: every dependency must ship a
+# manylinux2014_aarch64 wheel or be pure Python (see robot/AGENTS.md).
+dependencies = [
+    "ifaddr>=0.2",
+    "jbot-sdk",
+    "protobuf>=7.36.2,<8",
+    "starlette>=1.10",
+    "uvicorn>=0.56",
+    "websockets>=17.4",
+    "zeroconf>=0.154",
+]
+
+[project.scripts]
+jbot-hub = "jbot_hub.app:main"
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "import-linter>=2.17",
+    "pyright>=1.1.414",
+    "pytest>=9.2",
+    "pytest-asyncio>=1.5",
+    "ruff>=0.17.7",
+]
+
+[tool.uv.sources]
+jbot-sdk = { path = "../pylib", editable = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jbot_hub"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", "I", "N", "UP", "B", "BLE", "C4", "SIM", "RET", "PIE", "PTH",
+    "PT", "ASYNC", "RUF",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["jbot", "jbot_client", "jbot_hub"]
+
+[tool.pyright]
+include = ["src", "tests"]
+strict = ["src"]
+pythonVersion = "3.12"
+extraPaths = ["src"]
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["error"]
+
+[tool.importlinter]
+root_packages = ["jbot_hub", "jbot", "jbot_client"]
+
+[[tool.importlinter.contracts]]
+name = "app wires transport and discovery, which sit on sync"
+type = "layers"
+layers = [
+    "jbot_hub.app",
+    "jbot_hub.transport | jbot_hub.discovery",
+    "jbot_hub.sync",
+]
+
+[[tool.importlinter.contracts]]
+name = "the hub keeps its own server-side protocol code; the client SDK is for clients"
+type = "forbidden"
+source_modules = ["jbot_hub"]
+forbidden_modules = ["jbot_client"]
