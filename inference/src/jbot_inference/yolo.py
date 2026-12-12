@@ -47,7 +47,9 @@ class YoloDetector:
         self._labels: dict[int, str] = dict(self._yolo.names)
         # The first run compiles kernels for the device; pay that before the first real frame.
         # Not through the tracker: ByteTrack confirms new tracks at once only on its first frame.
-        self._yolo.predict(np.zeros((64, 64, 3), dtype=np.uint8), device=device, verbose=False)
+        self._yolo.predict(
+            np.zeros((64, 64, 3), dtype=np.uint8), device=device, rect=False, verbose=False
+        )
 
     @property
     def model(self) -> str:
@@ -61,7 +63,13 @@ class YoloDetector:
             if self._track
             else self._yolo.predict
         )
-        [result] = run(bgr, conf=min_confidence, device=self._device, nms=False, verbose=False)
+        # rect=False: the square 640 letterbox (grey padding) the Core ML export on the phone
+        # takes. Ultralytics' default for .pt weights pads only to a multiple of 32 (640x480
+        # for a 4:3 frame), and that different input changes confidences enough for the two
+        # backends to disagree on the same frame.
+        [result] = run(
+            bgr, conf=min_confidence, device=self._device, nms=False, rect=False, verbose=False
+        )
         boxes = result.boxes
         corners: NDArray[np.float32] = boxes.xyxyn.cpu().numpy()
         confidences: NDArray[np.float32] = boxes.conf.cpu().numpy()
