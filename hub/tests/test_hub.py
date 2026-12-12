@@ -221,6 +221,21 @@ async def test_persisted_state_survives_a_restart(tmp_path: Path) -> None:
     assert restored.sender == Sender()
 
 
+async def test_a_damaged_persisted_value_is_not_restored(tmp_path: Path) -> None:
+    dashboard = await connected(Hub(tmp_path), ROLE_DASHBOARD)
+    await dashboard.publish("drive/params", PARAMS.SerializeToString())
+    (tmp_path / "control").mkdir()
+    (tmp_path / "control" / "state.pb").write_bytes(b"\xff\xff\xff")
+
+    restarted = Hub(tmp_path)
+    robot = await connected(restarted, ROLE_ROBOT)
+    await robot.subscribe("control/state", "drive/params")
+
+    assert restarted.retained(topics.CONTROL_STATE) is None
+    assert robot.published("control/state") == []
+    assert restarted.retained(topics.DRIVE_PARAMS) == PARAMS
+
+
 async def test_calls_are_relayed_to_the_server_with_the_caller_and_replied(hub: Hub) -> None:
     robot = await connected(hub, ROLE_ROBOT, name="jetbot")
     await robot.send(Frame(serve=Serve(topics=["control/estop", "calibration/start"])))

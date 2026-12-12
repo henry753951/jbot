@@ -131,7 +131,7 @@ class Hub:
         self._udp_port = 0
         no_sender = sync_pb2.Sender()
         for topic in topics.ALL:
-            if topic.persist and (payload := self._store.load(topic.name)) is not None:
+            if topic.persist and (payload := self._restore(topic)) is not None:
                 self._retained[topic.name] = self._stamp(topic, hub_now_ns(), payload, no_sender)
         self._publish_presence()
 
@@ -168,6 +168,22 @@ class Hub:
         _require_registered(topic)
         publish = self._retained.get(topic.name)
         return None if publish is None else topic.message.FromString(publish.payload)
+
+    def _restore[M: Message](self, topic: Topic[M]) -> bytes | None:
+        """The persisted payload of `topic`, unless it does not decode.
+
+        Replaying a damaged file would break every subscriber of the topic, the robot agent
+        among them for control/state; its next publish overwrites the file.
+        """
+        payload = self._store.load(topic.name)
+        if payload is None:
+            return None
+        try:
+            _decode(topic.message, payload)
+        except ProtocolError as error:
+            log.warning("not restoring %s: %s", topic.name, error)
+            return None
+        return payload
 
     def _publish_presence(self) -> None:
         presence = hub_pb2.Presence(

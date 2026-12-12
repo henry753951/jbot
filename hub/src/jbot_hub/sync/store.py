@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 
@@ -17,7 +18,11 @@ class StateStore:
         path = self._path(topic_name)
         path.parent.mkdir(parents=True, exist_ok=True)
         staging = path.with_suffix(".tmp")
-        staging.write_bytes(payload)
+        with staging.open("wb") as file:
+            file.write(payload)
+            # Without it a power cut soon after the rename can leave an empty file in its
+            # place: the rename may reach the disk before the data does.
+            os.fsync(file.fileno())
         # A rename is atomic, so a power cut mid-write never leaves a truncated file.
         staging.replace(path)
 

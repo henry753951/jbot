@@ -17,6 +17,12 @@ from jbot_hub.discovery import SYNC_PATH, Advertisement, advertised, default_nam
 from jbot_hub.sync import Hub
 from jbot_hub.transport import open_datagram_endpoint, sync_route
 
+# A peer that vanished without closing its connection (Wi-Fi gone, process frozen) stays in
+# hub/presence, and keeps receiving the calls it serves, until a ping goes unanswered. Also how
+# soon a client that stopped reading its frames is dropped.
+_PING_INTERVAL_S = 5.0
+_PING_TIMEOUT_S = 10.0
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -90,4 +96,10 @@ def main() -> None:
         advertisement=Advertisement(args.name, args.host, args.port),
     )
     logging.basicConfig(level=logging.INFO)
-    uvicorn.run(create_app(settings), host=args.host, port=args.port)
+    uvicorn.run(
+        create_app(settings),
+        host=args.host,
+        port=args.port,
+        ws_ping_interval=_PING_INTERVAL_S,
+        ws_ping_timeout=_PING_TIMEOUT_S,
+    )
