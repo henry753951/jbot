@@ -116,7 +116,11 @@ the robot's own clock does not matter.
 
 `DriveCommand` carries either a body twist (mapped to wheel duty through
 `DriveParams`) or raw wheel duty. A watchdog zeroes the motors when no command
-arrives within `command_timeout_ms`.
+arrives within `command_timeout_ms`; the robot ignores `drive/params` with a
+timeout over 2 s, or a `max_duty` outside (0, 1], since any client may publish
+them. The watchdog runs on the agent's event loop, and the motor board keeps
+its last duty if the agent dies; the systemd unit switches the board off after
+any exit, but nothing stops the motors while the agent is alive and frozen.
 
 ### Control mode
 
