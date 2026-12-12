@@ -1,0 +1,39 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+/* Hub, robot, phone: a fixed order so each dot keeps its place. */
+.dots {
+  display: inline-flex;
+  gap: var(--spacing-1);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Nothing drives without the robot, so its absence is the one state here
+   worth colouring beyond the dots. */
+.alarm {
+  color: var(--color-text-error);
+}
+
+/* On a phone the dots carry the all-clear alone; anything that stops driving
+   is said in words instead. */
+@media (max-width: 480px) {
+  .trigger[data-alarm="true"] .dots {
+    display: none;
+  }
+
+  .quiet {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

@@ -1,0 +1,6 @@
+/* Fix the layer order up front so the theme wins over component defaults
+   regardless of the order modules import their stylesheets. */
+@layer reset, astryx-base, astryx-theme;
+
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";

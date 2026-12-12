@@ -1,0 +1,45 @@
+.pad {
+  display: grid;
+  place-items: center;
+  width: 200px;
+  aspect-ratio: 1;
+  border: var(--border-width) solid var(--color-border-emphasized);
+  border-radius: var(--radius-full);
+  background: var(--color-background-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pad:focus-visible {
+  outline: var(--focus-outline-width) var(--focus-outline-style) var(--focus-outline-color);
+  outline-offset: var(--focus-outline-offset);
+}
+
+.pad[data-active="true"] {
+  cursor: grabbing;
+  border-color: var(--color-accent);
+}
+
+.pad[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.knob {
+  /* 40% of the pad, travelling 75% of its own width: the edge of the pad. */
+  width: 40%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-full);
+  background: var(--color-background-card);
+  border: var(--border-width) solid var(--color-border-emphasized);
+  box-shadow: var(--shadow-low);
+  pointer-events: none;
+}
+
+.pad[data-active="true"] .knob {
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-med);
+}

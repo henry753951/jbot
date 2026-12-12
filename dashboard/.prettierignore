@@ -1,0 +1,4 @@
+dist
+src/gen
+src/astryx-themes.ts
+bun.lock

@@ -1,0 +1,209 @@
+import { useState, useTransition } from "react";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { HStack } from "@astryxdesign/core/HStack";
+import { InfoTip } from "@astryxdesign/core/InfoTip";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+
+import { CalibrationPhase } from "../../gen/proto/jbot/v1/calibration_pb";
+import type { CalibrationStatus } from "../../gen/proto/jbot/v1/calibration_pb";
+import { TrackingState } from "../../gen/proto/jbot/v1/spatial_pb";
+import { topics, unixMsToNs, useCall, useConnectionState, useHubClock, useTopic } from "../../sync";
+import { calibrationAvailability } from "../../ui/control";
+import { NumericField } from "../../ui/NumericField";
+import { usePresence } from "../../ui/presence";
+import { StatusLabel } from "../../ui/StatusLabel";
+import type { StatusTone } from "../../ui/StatusLabel";
+import { Countdown } from "./Countdown";
+import { FittedResults } from "./FittedResults";
+
+const PHASES: Record<CalibrationPhase, { label: string; tone: StatusTone }> = {
+  [CalibrationPhase.UNSPECIFIED]: { label: "Not calibrated", tone: "neutral" },
+  [CalibrationPhase.IDLE]: { label: "Ready", tone: "neutral" },
+  [CalibrationPhase.SCHEDULED]: { label: "Scheduled", tone: "accent" },
+  [CalibrationPhase.RUNNING]: { label: "Running", tone: "accent" },
+  [CalibrationPhase.SUCCEEDED]: { label: "Calibrated", tone: "success" },
+  [CalibrationPhase.FAILED]: { label: "Failed", tone: "error" },
+};
+
+const START_DELAYS = [
+  { value: "now", label: "Now", seconds: 0 },
+  { value: "30", label: "In 30 s", seconds: 30 },
+  { value: "60", label: "In 1 min", seconds: 60 },
+  { value: "custom", label: "Custom", seconds: undefined },
+] as const;
+
+type StartDelay = (typeof START_DELAYS)[number]["value"];
+
+const ABOUT =
+  "Drives short straight runs and spins in place while the phone watches, then fits the drive model and finds where the phone sits on the robot. Takes about a minute and needs a clear patch of floor.";
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Countdown or progress while a run is pending or under way. */
+function ActiveRun({ status }: { status: CalibrationStatus }) {
+  if (status.phase === CalibrationPhase.SCHEDULED) {
+    return <Countdown startAtUnixNs={status.startAtUnixNs} />;
+  }
+  return (
+    <VStack gap={2}>
+      <ProgressBar label="Calibration progress" value={status.progress * 100} hasValueLabel />
+      {status.message !== "" && <Text type="supporting">{status.message}</Text>}
+    </VStack>
+  );
+}
+
+export function CalibrationPanel() {
+  const status = useTopic(topics.calibrationStatus);
+  const tracking = useTopic(topics.spatialPhonePose)?.tracking;
+  const connection = useConnectionState();
+  const blocked = calibrationAvailability(useTopic(topics.controlState), usePresence());
+  const clock = useHubClock();
+  const start = useCall(topics.calibrationStart);
+  const cancel = useCall(topics.calibrationCancel);
+
+  const [delay, setDelay] = useState<StartDelay>("now");
+  const [customDelaySeconds, setCustomDelaySeconds] = useState(120);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [error, setError] = useState<string>();
+  const [isPending, startTransition] = useTransition();
+
+  const phase = status?.phase ?? CalibrationPhase.UNSPECIFIED;
+  const isActive = phase === CalibrationPhase.SCHEDULED || phase === CalibrationPhase.RUNNING;
+  const delaySeconds =
+    START_DELAYS.find((option) => option.value === delay)?.seconds ?? customDelaySeconds;
+  const isClockMissing = delaySeconds > 0 && clock === undefined;
+
+  function run(action: () => Promise<void>, onSettled?: () => void) {
+    startTransition(async () => {
+      try {
+        await action();
+        setError(undefined);
+      } catch (caught) {
+        setError(errorMessage(caught));
+      }
+      onSettled?.();
+    });
+  }
+
+  function confirmStart() {
+    run(
+      () =>
+        start({
+          startAtUnixNs:
+            delaySeconds > 0 && clock !== undefined
+              ? unixMsToNs(clock.now() + delaySeconds * 1000)
+              : 0n,
+        }),
+      () => setIsConfirming(false),
+    );
+  }
+
+  if (connection !== "connected") {
+    return (
+      <VStack padding={4}>
+        <EmptyState
+          isCompact
+          title="Not connected to the hub"
+          description="Calibration can be started once the dashboard reconnects."
+        />
+      </VStack>
+    );
+  }
+
+  const { label, tone } = PHASES[phase];
+  const isTracking = tracking === TrackingState.TRACKING;
+
+  return (
+    <VStack padding={4} gap={5}>
+      <HStack gap={2} align="center" justify="between">
+        <StatusLabel label={label} tone={tone} isPulsing={phase === CalibrationPhase.RUNNING} />
+        <InfoTip label="About calibration" content={ABOUT} />
+      </HStack>
+
+      {status !== undefined && isActive && <ActiveRun status={status} />}
+      {phase === CalibrationPhase.FAILED && (
+        <Banner status="error" title="Calibration failed" description={status?.message} />
+      )}
+      {phase === CalibrationPhase.SUCCEEDED && <FittedResults message={status?.message ?? ""} />}
+      {error !== undefined && (
+        <Banner
+          status="error"
+          title="The hub did not accept that"
+          description={error}
+          isDismissable
+          onDismiss={() => setError(undefined)}
+        />
+      )}
+
+      {isActive ? (
+        <Button
+          label="Cancel calibration"
+          isLoading={isPending}
+          onClick={() => run(() => cancel({}))}
+        />
+      ) : blocked !== null ? (
+        <EmptyState isCompact title={blocked.title} description={blocked.description} />
+      ) : !isTracking ? (
+        <EmptyState
+          isCompact
+          title="Waiting for the phone to track the room"
+          description="Calibration measures the robot through the phone. Mount it and wait for Tracking above the room view."
+        />
+      ) : (
+        <VStack gap={3}>
+          <SegmentedControl
+            label="When to start"
+            value={delay}
+            onChange={(value) => {
+              const option = START_DELAYS.find((candidate) => candidate.value === value);
+              if (option !== undefined) setDelay(option.value);
+            }}
+            layout="fill"
+          >
+            {START_DELAYS.map((option) => (
+              <SegmentedControlItem key={option.value} value={option.value} label={option.label} />
+            ))}
+          </SegmentedControl>
+          {delay === "custom" && (
+            <NumericField
+              label="Start after"
+              units="s"
+              value={customDelaySeconds}
+              onCommit={setCustomDelaySeconds}
+              step={5}
+              min={5}
+              max={3600}
+              fractionDigits={0}
+            />
+          )}
+          <Button
+            label={delaySeconds > 0 ? "Schedule calibration" : "Start calibration"}
+            variant="primary"
+            isDisabled={isClockMissing}
+            tooltip={isClockMissing ? "Waiting for the hub clock to schedule a start" : undefined}
+            onClick={() => setIsConfirming(true)}
+          />
+        </VStack>
+      )}
+
+      <AlertDialog
+        isOpen={isConfirming}
+        onOpenChange={setIsConfirming}
+        title={delaySeconds > 0 ? "Schedule calibration?" : "Start calibration?"}
+        description={`${delaySeconds > 0 ? "When the countdown ends, the robot" : "The robot"} will drive on its own: straight runs and spins in place at several speeds. Clear the floor around it and keep the phone mounted. Stop robot halts it at any time.`}
+        actionLabel={delaySeconds > 0 ? "Schedule" : "Start driving"}
+        actionVariant="primary"
+        isActionLoading={isPending}
+        onAction={confirmStart}
+      />
+    </VStack>
+  );
+}

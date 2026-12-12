@@ -1,0 +1,67 @@
+.viewport {
+  /* A grid gives the canvas a definite height to fill even when only
+     min-height sizes the viewport, as in the stacked phone layout. The
+     overlays share the canvas's cell. */
+  position: relative;
+  display: grid;
+  height: 100%;
+  min-height: 280px;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-container);
+  background: var(--color-background-muted);
+}
+
+.viewport > * {
+  grid-area: 1 / 1;
+}
+
+.scene {
+  display: grid;
+  min-height: 0;
+  border-radius: inherit;
+  /* Orbit and zoom own the gesture on the scene; the page still scrolls from
+     everywhere else, which keeps the stacked phone layout scrollable. */
+  touch-action: none;
+}
+
+.scene:focus-visible {
+  outline: var(--focus-outline-width) var(--focus-outline-style) var(--focus-outline-color);
+  outline-offset: calc(-1 * var(--focus-outline-offset));
+}
+
+.controls {
+  align-self: start;
+  justify-self: end;
+  padding: var(--spacing-2);
+}
+
+.notice {
+  align-self: start;
+  justify-self: center;
+  max-width: 360px;
+  padding: var(--spacing-3);
+  pointer-events: none;
+}
+
+.tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  max-width: 260px;
+  padding: var(--spacing-1) var(--spacing-2);
+  border-radius: var(--radius-element);
+  background: var(--color-background-popover);
+  box-shadow: var(--shadow-med);
+  color: var(--color-text-primary);
+  font-size: var(--text-supporting-size);
+  line-height: var(--text-supporting-leading);
+  white-space: pre;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.tooltip[hidden] {
+  display: none;
+}
