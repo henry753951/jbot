@@ -10,8 +10,14 @@ import socket
 from contextlib import ExitStack
 
 from jbot import topics
-from jbot.v1.sync_pb2 import ROLE_ROBOT
-from jbot_client import AUTO, HubClient, HubNotFoundError, resolve_hub
+from jbot.v1.sync_pb2 import CLOSE_CODE_SERVE_CONFLICT, ROLE_ROBOT
+from jbot_client import (
+    HubClient,
+    HubNotFoundError,
+    HubRefusedError,
+    add_hub_arguments,
+    resolve_hub,
+)
 from jbot_robot.calibration import Calibration
 from jbot_robot.control import Control
 from jbot_robot.drive import DEFAULT_PARAMS, DriveController
@@ -60,13 +66,13 @@ async def _follow_connection(hub: HubClient, control: Control, calibration: Cali
         log.warning("lost the hub; the motors stop within the command timeout")
 
 
-async def _main(hub: str, name: str, motors: Motors) -> None:
+async def _main(hub: str, name: str, token: str, motors: Motors) -> None:
     main = asyncio.current_task()
     assert main is not None
     # systemd stops the agent with SIGTERM; end like Ctrl-C so the motors stop.
     asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, main.cancel)
-    url = await resolve_hub(hub)
-    async with HubClient(url, ROLE_ROBOT, name) as client:
+    url = await resolve_hub(hub, ROLE_ROBOT, name, token)
+    async with HubClient(url, ROLE_ROBOT, name, token=token) as client:
         await run(client, motors)
 
 
@@ -75,13 +81,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         prog="jbot-robot", description="Run the robot agent: the motors, driven for the hub."
     )
+    add_hub_arguments(parser)
     parser.add_argument(
-        "--hub",
-        default=AUTO,
-        help="hub sync endpoint, ws://HOST:8765/sync, or 'auto' to discover it over mDNS "
-        "(default: %(default)s)",
+        "--name",
+        default=socket.gethostname().split(".")[0],
+        help="this robot's name in hub/presence; one robot agent per hub (default: %(default)s)",
     )
-    parser.add_argument("--name", default=socket.gethostname(), help="name shown in hub/presence")
     parser.add_argument("--sim", action="store_true", help="drive simulated motors")
     motor_board = parser.add_argument_group("motor board (ignored with --sim)")
     motor_board.add_argument("--i2c-bus", type=int, default=wiring.bus)
@@ -122,6 +127,13 @@ def main() -> None:
                 )
         try:
             with contextlib.suppress(KeyboardInterrupt, asyncio.CancelledError):
-                asyncio.run(_main(args.hub, args.name, motors))
+                asyncio.run(_main(args.hub, args.name, args.token, motors))
         except HubNotFoundError as error:
             parser.exit(1, f"jbot-robot: {error}\n")
+        except HubRefusedError as error:
+            hint = (
+                "\nOnly one robot agent may serve a hub: stop the other one or use your own hub."
+                if error.code == CLOSE_CODE_SERVE_CONFLICT
+                else ""
+            )
+            parser.exit(1, f"jbot-robot: {error}{hint}\n")

@@ -22,7 +22,13 @@ from cv2.typing import MatLike
 from jbot import topics
 from jbot.v1.perception_pb2 import IMAGE_ENCODING_JPEG, CameraFrame, Detections
 from jbot.v1.sync_pb2 import ROLE_PHONE
-from jbot_client import AUTO, HubClient, HubNotFoundError, resolve_hub
+from jbot_client import (
+    HubClient,
+    HubNotFoundError,
+    HubRefusedError,
+    add_hub_arguments,
+    resolve_hub,
+)
 
 log = logging.getLogger("jbot_sim_camera")
 
@@ -165,9 +171,9 @@ async def _report(hub: HubClient) -> None:
         inference_ms.clear()
 
 
-async def _main(hub_arg: str, frames: Iterator[MatLike], fps: float) -> None:
-    url = await resolve_hub(hub_arg)
-    async with HubClient(url, ROLE_PHONE, "sim-camera") as hub:
+async def _main(hub_arg: str, token: str, frames: Iterator[MatLike], fps: float) -> None:
+    url = await resolve_hub(hub_arg, ROLE_PHONE, "sim-camera", token)
+    async with HubClient(url, ROLE_PHONE, "sim-camera", token=token) as hub:
         await run(hub, frames, fps)
 
 
@@ -177,12 +183,7 @@ def main() -> None:
         description="Development stand-in for the phone camera: publishes camera/frame and logs "
         "the perception/detections that come back.",
     )
-    parser.add_argument(
-        "--hub",
-        default=AUTO,
-        help="hub sync endpoint, ws://HOST:8765/sync, or 'auto' to discover it over mDNS "
-        "(default: %(default)s)",
-    )
+    add_hub_arguments(parser)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--webcam", type=int, metavar="INDEX", help="camera index, usually 0")
     source.add_argument("--video", type=Path, metavar="FILE", help="loops at the end")
@@ -198,8 +199,8 @@ def main() -> None:
         frames = images(args.images)
     try:
         with contextlib.suppress(KeyboardInterrupt):
-            asyncio.run(_main(args.hub, frames, args.fps))
+            asyncio.run(_main(args.hub, args.token, frames, args.fps))
     except* SourceError as group:
         parser.exit(1, f"jbot-sim-camera: {group.exceptions[0]}\n")
-    except* HubNotFoundError as group:
+    except* (HubNotFoundError, HubRefusedError) as group:
         parser.exit(1, f"jbot-sim-camera: {group.exceptions[0]}\n")

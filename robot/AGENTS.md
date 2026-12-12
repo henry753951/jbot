@@ -66,7 +66,12 @@ Dropped commands are logged once per sender per mode.
 
 - `just hub-dev` (or `just up`) in one terminal, then `just robot-dev`: the
   agent with simulated motors. It finds the hub over mDNS; `--hub
-  ws://HOST:8765/sync` skips discovery.
+  ws://HOST:8765/sync` skips discovery. The `just` recipes here pass the
+  token in `../hub/var/token` (`JBOT_HUB_TOKEN` overrides it; `--token` too).
+- One robot agent per hub. It is named after its host (`--name`); while one
+  serves the hub, a second one with another name is refused and exits with
+  "another robot '…' is already connected to this hub" (exit status 1).
+  The same name reconnecting takes over its old connection.
 - `just robot-sim-phone` stands in for the phone: it follows the applied duty
   (`drive/state`) through a hidden drive model and streams
   `spatial/phone_pose`. Start calibration from the dashboard to watch it fit
@@ -104,7 +109,10 @@ Not yet verified on a JetBot; treat these steps as the plan.
 2. From the repo root on your laptop: `just robot-deploy jetbot@<robot>`. It
    rsyncs `pylib/`, `hub/`, `robot/` (and `dashboard/dist/` if built) to
    `~/jbot/` and runs `uv sync --no-dev --locked` for the agent and the hub.
-   `var/` on the robot is left alone.
+   `var/` on the robot is left alone. It also writes this checkout's hub
+   token (`hub/var/token`, created if missing) to `~/jbot/hub-token.env`
+   (0600), which both systemd units read as `JBOT_HUB_TOKEN`. Run it again
+   after changing the token.
 3. I2C access: `sudo usermod -aG i2c $USER`, log in again, then
    `i2cdetect -y -r 1` must show `60`. Stop any notebook or service that
    created a `jetbot.Robot()`; two processes on the board fight.
@@ -123,10 +131,13 @@ Not yet verified on a JetBot; treat these steps as the plan.
    journalctl -u jbot-robot@$USER -f
    ```
 
-   `--hub auto` takes the first hub it finds. On a network shared with other
-   teams, pin yours (`Environment=JBOT_HUB=ws://HOST:8765/sync`, as for
-   standalone below) or the robot may join, and be driven from, someone
-   else's hub.
+   `--hub auto` takes the first hub that requires a token and accepts the
+   robot's, so it does not join another team's hub or an open one. It offers
+   the token to every hub that requires one; to avoid that, or a fake hub
+   that accepts anything, pin yours (`Environment=JBOT_HUB=ws://HOST:8765/sync`,
+   as for standalone below). The agent exits when the hub refuses it (wrong
+   token, another agent already connected); systemd restarts it every 2 s,
+   so the journal shows why.
 
 **Standalone** (no server): also run the hub on the robot and point the agent at
 it directly, so it works without Wi-Fi or mDNS:

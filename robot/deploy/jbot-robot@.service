@@ -8,6 +8,8 @@ After=network-online.target jbot-hub@%i.service
 
 [Service]
 User=%i
+# JBOT_HUB_TOKEN, installed by `just robot-deploy`; without it the hub runs open.
+EnvironmentFile=-/home/%i/jbot/hub-token.env
 WorkingDirectory=/home/%i/jbot/robot
 Environment=JBOT_HUB=auto
 ExecStart=/home/%i/jbot/robot/.venv/bin/jbot-robot --hub ${JBOT_HUB}
