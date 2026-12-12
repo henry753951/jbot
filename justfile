@@ -19,8 +19,17 @@ gen:
     uv run tools/gen_topics.py
 
 # Fail when generated code is out of date with contracts/.
+# `git status` rather than `git diff`: a new generated file that is not committed is drift too.
 gen-check: gen
-    git diff --exit-code -- pylib/gen dashboard/src/gen ios/Packages/JBotKit/Sources/JBotContracts/Generated
+    #!/usr/bin/env bash
+    set -euo pipefail
+    generated=(pylib/gen dashboard/src/gen ios/Packages/JBotKit/Sources/JBotContracts/Generated)
+    if [[ -n "$(git status --porcelain -- "${generated[@]}")" ]]; then
+        git status --short -- "${generated[@]}"
+        git diff -- "${generated[@]}"
+        echo "generated code is out of date with contracts/: run just gen and commit the result" >&2
+        exit 1
+    fi
 
 # Run the hub on :8765 (WebSocket /sync, UDP streams, dashboard/dist at /), advertised over mDNS.
 hub-dev *args:
