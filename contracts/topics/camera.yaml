@@ -1,0 +1,5 @@
+topics:
+  - name: camera/frame
+    message: jbot.v1.CameraFrame
+    kind: stream
+    owner: phone

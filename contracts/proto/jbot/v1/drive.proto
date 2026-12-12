@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package jbot.v1;
+
+// Motion request for the differential drive. The robot stops on its own when
+// no command arrives within DriveParams.command_timeout_ms.
+message DriveCommand {
+  oneof target {
+    // Body velocity; mapped to wheels through the calibrated DriveParams.
+    Twist twist = 1;
+    // Raw per-wheel duty in [-1, 1]; bypasses calibration. Used by calibration
+    // routines and manual motor tests.
+    WheelDuty wheel_duty = 2;
+  }
+}
+
+message Twist {
+  float linear_mps = 1;
+  float angular_rps = 2;
+}
+
+message WheelDuty {
+  float left = 1;
+  float right = 2;
+}
+
+// Tunable drive model. Written by calibration or by hand from a client.
+message DriveParams {
+  // Wheel speed in m/s produced by duty 1.0, per wheel.
+  float left_mps_per_duty = 1;
+  float right_mps_per_duty = 2;
+  // Smallest duty magnitude that makes the wheel turn.
+  float left_deadband = 3;
+  float right_deadband = 4;
+  // Effective distance between wheel contact points while turning.
+  float track_width_m = 5;
+  float max_duty = 6;
+  uint32 command_timeout_ms = 7;
+}
+
+// What the robot actually applied to the motors.
+message DriveState {
+  WheelDuty applied = 1;
+  bool timed_out = 2;
+}

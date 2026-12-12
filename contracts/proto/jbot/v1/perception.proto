@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package jbot.v1;
+
+import "jbot/v1/common.proto";
+
+enum ImageEncoding {
+  IMAGE_ENCODING_UNSPECIFIED = 0;
+  IMAGE_ENCODING_JPEG = 1;
+  IMAGE_ENCODING_HEIC = 2;
+}
+
+// Pinhole intrinsics in pixels of the encoded image.
+message CameraIntrinsics {
+  float fx = 1;
+  float fy = 2;
+  float cx = 3;
+  float cy = 4;
+}
+
+// One camera image, encoded upright (as a viewer should see it), published for
+// consumers that cannot read the camera themselves: remote inference, the
+// dashboard preview.
+message CameraFrame {
+  // Increases by one per captured frame; results refer back to it.
+  uint64 frame_id = 1;
+  // Hub time base.
+  fixed64 captured_at_unix_ns = 2;
+  uint32 width = 3;
+  uint32 height = 4;
+  ImageEncoding encoding = 5;
+  bytes data = 6;
+  // Unset when the capture path does not provide them.
+  CameraIntrinsics intrinsics = 7;
+  // Camera pose in the room map frame at capture; unset while not tracking.
+  Pose camera_pose = 8;
+}
+
+// Axis-aligned box in image coordinates normalised to [0, 1], origin top-left.
+message BoundingBox {
+  float x = 1;
+  float y = 2;
+  float width = 3;
+  float height = 4;
+}
+
+message Detection {
+  BoundingBox box = 1;
+  uint32 class_id = 2;
+  string label = 3;
+  float confidence = 4;
+  // Stable across frames when the producer tracks objects; zero otherwise.
+  uint64 track_id = 5;
+  // Object position in the room map frame; unset when depth or pose is missing.
+  Vector3 position = 6;
+}
+
+enum InferenceBackend {
+  INFERENCE_BACKEND_UNSPECIFIED = 0;
+  INFERENCE_BACKEND_OFF = 1;
+  // Core ML on the phone.
+  INFERENCE_BACKEND_ON_DEVICE = 2;
+  // An inference service connected to the hub.
+  INFERENCE_BACKEND_REMOTE = 3;
+}
+
+// Object detections for one camera frame.
+message Detections {
+  uint64 frame_id = 1;
+  fixed64 captured_at_unix_ns = 2;
+  repeated Detection detections = 3;
+  // Model identifier, e.g. "yolo26n".
+  string model = 4;
+  InferenceBackend backend = 5;
+  // Model execution time, excluding transport.
+  float inference_ms = 6;
+}
+
+// Selects where detection runs and how the camera stream feeding it is shaped.
+message PerceptionConfig {
+  InferenceBackend backend = 1;
+  string model = 2;
+  float confidence_threshold = 3;
+  // Upper bound on frames submitted for inference per second.
+  uint32 max_fps = 4;
+  // Longest image side, in pixels, of frames published on camera/frame.
+  uint32 frame_max_side = 5;
+  // JPEG/HEIC quality in (0, 1].
+  float frame_quality = 6;
+}

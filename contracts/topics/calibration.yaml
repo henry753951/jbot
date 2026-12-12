@@ -1,0 +1,13 @@
+topics:
+  - name: calibration/start
+    message: jbot.v1.StartCalibration
+    kind: command
+    owner: robot
+  - name: calibration/cancel
+    message: jbot.v1.CancelCalibration
+    kind: command
+    owner: robot
+  - name: calibration/status
+    message: jbot.v1.CalibrationStatus
+    kind: state
+    owner: robot

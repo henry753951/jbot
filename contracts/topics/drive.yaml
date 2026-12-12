@@ -1,0 +1,14 @@
+topics:
+  - name: drive/command
+    message: jbot.v1.DriveCommand
+    kind: stream
+    owner: any
+  - name: drive/params
+    message: jbot.v1.DriveParams
+    kind: state
+    owner: any
+    persist: true
+  - name: drive/state
+    message: jbot.v1.DriveState
+    kind: stream
+    owner: robot

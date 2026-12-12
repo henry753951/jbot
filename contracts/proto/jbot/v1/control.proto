@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package jbot.v1;
+
+import "jbot/v1/sync.proto";
+
+// Who may move the robot. The robot applies drive/command only from the
+// senders its current mode admits and drops the rest.
+enum ControlMode {
+  CONTROL_MODE_UNSPECIFIED = 0;
+  // drive/command from the dashboard and the phone. The robot starts here and
+  // returns here after a reconnect to the hub and after calibration.
+  CONTROL_MODE_MANUAL = 1;
+  // drive/command from the pilot only.
+  CONTROL_MODE_AUTONOMOUS = 2;
+  // The calibration routine drives; drive/command from everyone is dropped.
+  CONTROL_MODE_CALIBRATION = 3;
+  // Motors stopped, every drive/command dropped, calibration cancelled. Latches
+  // until cleared with control/estop, also across reconnects and restarts.
+  CONTROL_MODE_ESTOPPED = 4;
+}
+
+// The robot's current control mode. The hub keeps the last value while the
+// robot is offline; hub/presence says whether it is connected.
+message ControlState {
+  ControlMode mode = 1;
+  // AUTONOMOUS only: the client whose drive/command is applied.
+  Sender pilot = 2;
+  // ESTOPPED only: who engaged the e-stop and the reason they gave.
+  Sender estopped_by = 3;
+  string estop_reason = 4;
+}
+
+// Switches between MANUAL and AUTONOMOUS. Refused while e-stopped or
+// calibrating. Only the dashboard and the phone may engage AUTONOMOUS.
+message SetControlMode {
+  ControlMode mode = 1;
+  // AUTONOMOUS only: who will drive. Unset means the caller.
+  Sender pilot = 2;
+}
+
+// Engages or clears the e-stop. Anyone may engage it; only the dashboard and
+// the phone may clear it, which returns the robot to MANUAL.
+message SetEstop {
+  bool engaged = 1;
+  // Shown in ControlState.estop_reason.
+  string reason = 2;
+}

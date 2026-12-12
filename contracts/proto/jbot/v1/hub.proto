@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package jbot.v1;
+
+import "jbot/v1/sync.proto";
+
+// A client connected to the hub.
+message Peer {
+  Role role = 1;
+  // Hello.client_name.
+  string name = 2;
+  // Hub time base.
+  fixed64 connected_at_unix_ns = 3;
+  // The peer's best TimeSync round trip, in microseconds (TimeSync.round_trip_us);
+  // zero until the peer reports one.
+  uint32 round_trip_us = 4;
+}
+
+// Who is connected to the hub right now.
+message Presence {
+  // In the order they connected.
+  repeated Peer peers = 1;
+}

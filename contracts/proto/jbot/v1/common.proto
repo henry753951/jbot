@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package jbot.v1;
+
+// Right-handed, metres. World frame is the ARKit world of the saved room map:
+// +Y up, gravity aligned.
+message Vector3 {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+}
+
+message Quaternion {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+  float w = 4;
+}
+
+message Pose {
+  Vector3 position = 1;
+  Quaternion orientation = 2;
+}

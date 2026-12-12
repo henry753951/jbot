@@ -1,0 +1,10 @@
+topics:
+  - name: perception/config
+    message: jbot.v1.PerceptionConfig
+    kind: state
+    owner: any
+    persist: true
+  - name: perception/detections
+    message: jbot.v1.Detections
+    kind: stream
+    owner: any

@@ -1,0 +1,5 @@
+topics:
+  - name: hub/presence
+    message: jbot.v1.Presence
+    kind: state
+    owner: hub

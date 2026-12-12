@@ -1,0 +1,14 @@
+topics:
+  - name: control/state
+    message: jbot.v1.ControlState
+    kind: state
+    owner: robot
+    persist: true
+  - name: control/set_mode
+    message: jbot.v1.SetControlMode
+    kind: command
+    owner: robot
+  - name: control/estop
+    message: jbot.v1.SetEstop
+    kind: command
+    owner: robot

@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package jbot.v1;
+
+enum CalibrationPhase {
+  CALIBRATION_PHASE_UNSPECIFIED = 0;
+  CALIBRATION_PHASE_IDLE = 1;
+  // Waiting for start_at_unix_ns.
+  CALIBRATION_PHASE_SCHEDULED = 2;
+  CALIBRATION_PHASE_RUNNING = 3;
+  CALIBRATION_PHASE_SUCCEEDED = 4;
+  CALIBRATION_PHASE_FAILED = 5;
+}
+
+// Starts the drive self-calibration. The robot drives test motions and fits
+// DriveParams against the phone pose stream.
+message StartCalibration {
+  // Hub time base. Zero means start immediately.
+  fixed64 start_at_unix_ns = 1;
+}
+
+message CancelCalibration {}
+
+message CalibrationStatus {
+  CalibrationPhase phase = 1;
+  fixed64 start_at_unix_ns = 2;
+  // 0..1 while running.
+  float progress = 3;
+  string message = 4;
+}

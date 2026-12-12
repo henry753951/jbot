@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package jbot.v1;
+
+import "jbot/v1/common.proto";
+
+enum TrackingState {
+  TRACKING_STATE_UNSPECIFIED = 0;
+  // No saved room map is loaded.
+  TRACKING_STATE_NO_MAP = 1;
+  // Map loaded, device has not matched its surroundings to it yet.
+  TRACKING_STATE_RELOCALIZING = 2;
+  TRACKING_STATE_TRACKING = 3;
+  // Tracking degraded (fast motion, low light, few features).
+  TRACKING_STATE_LIMITED = 4;
+}
+
+// Phone pose in the room map frame, sampled per camera frame.
+message PhonePose {
+  Pose pose = 1;
+  TrackingState tracking = 2;
+  // Capture time of the camera frame, hub time base.
+  fixed64 captured_at_unix_ns = 3;
+}
+
+enum SurfaceKind {
+  SURFACE_KIND_UNSPECIFIED = 0;
+  SURFACE_KIND_WALL = 1;
+  SURFACE_KIND_DOOR = 2;
+  SURFACE_KIND_WINDOW = 3;
+  SURFACE_KIND_OPENING = 4;
+  SURFACE_KIND_FLOOR = 5;
+}
+
+// A flat rectangle centred on `pose`; `size.x` is its width and `size.y` its
+// height in the surface's own frame.
+message RoomSurface {
+  SurfaceKind kind = 1;
+  Pose pose = 2;
+  Vector3 size = 3;
+}
+
+// An obstacle as an oriented box centred on `pose`.
+message RoomObject {
+  // RoomPlan category in lower snake case, e.g. "table", "sofa", "storage".
+  string category = 1;
+  Pose pose = 2;
+  Vector3 size = 3;
+}
+
+// Layout of the scanned room in the room map frame. Phone poses are only
+// meaningful against the map with the same `id`.
+message RoomMap {
+  string id = 1;
+  string name = 2;
+  fixed64 scanned_at_unix_ns = 3;
+  repeated RoomSurface surfaces = 4;
+  repeated RoomObject objects = 5;
+}
+
+// Where the phone sits on the robot, in the robot frame: origin at the centre
+// of rotation on the floor, +x forward, +y left.
+message PhoneMount {
+  float forward_m = 1;
+  float left_m = 2;
+  // Phone camera direction relative to robot forward, counter-clockwise.
+  float yaw_rad = 3;
+}

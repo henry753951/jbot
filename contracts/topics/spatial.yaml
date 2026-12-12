@@ -1,0 +1,15 @@
+topics:
+  - name: spatial/phone_pose
+    message: jbot.v1.PhonePose
+    kind: stream
+    owner: phone
+  - name: spatial/room_map
+    message: jbot.v1.RoomMap
+    kind: state
+    owner: phone
+    persist: true
+  - name: spatial/phone_mount
+    message: jbot.v1.PhoneMount
+    kind: state
+    owner: any
+    persist: true

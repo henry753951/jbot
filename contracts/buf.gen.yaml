@@ -1,0 +1,18 @@
+version: v2
+clean: true
+managed:
+  enabled: true
+  override:
+    - file_option: swift_prefix
+      value: JB
+plugins:
+  - remote: buf.build/protocolbuffers/python:v36.2
+    out: ../pylib/gen
+  - remote: buf.build/protocolbuffers/pyi:v36.2
+    out: ../pylib/gen
+  - remote: buf.build/bufbuild/es:v2.17.0
+    out: ../dashboard/src/gen/proto
+    opt: target=ts
+  - remote: buf.build/apple/swift:v1.43.0
+    out: ../ios/Packages/JBotKit/Sources/JBotContracts/Generated/Proto
+    opt: Visibility=Public

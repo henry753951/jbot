@@ -1,0 +1,111 @@
+syntax = "proto3";
+
+package jbot.v1;
+
+// Wire protocol of the sync hub. Every WebSocket binary message and every UDP
+// datagram is exactly one Frame. Topic payloads are the serialized message
+// declared for that topic in contracts/topics/*.yaml.
+
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_ROBOT = 1;
+  ROLE_PHONE = 2;
+  ROLE_DASHBOARD = 3;
+  // A backend worker such as the inference service.
+  ROLE_SERVICE = 4;
+}
+
+message Frame {
+  oneof body {
+    Hello hello = 1;
+    Subscribe subscribe = 2;
+    Publish publish = 3;
+    Call call = 4;
+    Reply reply = 5;
+    TimeSync time_sync = 6;
+    Welcome welcome = 7;
+    AttachDatagram attach_datagram = 8;
+    Serve serve = 9;
+  }
+}
+
+// First frame a client sends on a new connection.
+message Hello {
+  Role role = 1;
+  string client_name = 2;
+}
+
+// Hub's answer to Hello.
+message Welcome {
+  // Identifies this session on the datagram channel.
+  fixed64 session_token = 1;
+  // UDP port for stream topics; zero when the hub has no datagram channel.
+  uint32 udp_port = 2;
+}
+
+// Sent over UDP to bind the sender's address to a session. The hub then
+// accepts `stream` Publish datagrams from that address and sends the session's
+// subscribed streams to it. Resend every few seconds; the hub forgets silent
+// addresses and falls back to the WebSocket.
+message AttachDatagram {
+  fixed64 session_token = 1;
+}
+
+// Who sent a Publish or Call, as the hub knows it from that connection's Hello.
+// The hub sets it on every Publish and Call it delivers and replaces whatever
+// the client put there, so receivers can trust it. Unset on values the hub
+// publishes itself and on persisted values restored after a hub restart.
+message Sender {
+  Role role = 1;
+  string name = 2;
+}
+
+// Command topic names this client answers Calls for. Only the topic's owner
+// role may serve it; when several connections serve one topic, the newest
+// gets the calls. Resend after every reconnect, like Subscribe.
+message Serve {
+  repeated string topics = 1;
+}
+
+// Topic names to receive. Retained `state` topics are replayed immediately.
+message Subscribe {
+  repeated string topics = 1;
+}
+
+message Publish {
+  string topic = 1;
+  // Per publisher and topic, strictly increasing. Receivers drop stale frames.
+  uint64 seq = 2;
+  // Publisher clock, hub time base (see TimeSync).
+  fixed64 sent_at_unix_ns = 3;
+  bytes payload = 4;
+  // Set by the hub on delivery.
+  Sender sender = 5;
+}
+
+// Request on a `command` topic. The hub routes it to the connection serving the
+// topic under a call_id of its own and relays the Reply back.
+message Call {
+  uint32 call_id = 1;
+  string topic = 2;
+  bytes payload = 3;
+  // Set by the hub on delivery: who made the call.
+  Sender sender = 4;
+}
+
+message Reply {
+  uint32 call_id = 1;
+  bool ok = 2;
+  string error = 3;
+}
+
+// NTP-style exchange so clients can express times in the hub's clock.
+// Client fills client_sent_ns; the hub echoes it and adds its own clock.
+message TimeSync {
+  fixed64 client_sent_ns = 1;
+  fixed64 hub_unix_ns = 2;
+  // On requests: the shortest round trip the client has measured so far, in
+  // microseconds; its hub clock estimate is off by at most half of it. Zero
+  // until it has one. The hub reports it in hub/presence.
+  uint32 round_trip_us = 3;
+}
