@@ -149,8 +149,67 @@ struct RobotControlTests {
         try await hub.publish(Topics.controlState, state, seq: 1)
         await waitUntil { control.summary.isEstopped }
         #expect(control.summary.mode == .estopped(by: sender(.phone, control.selfName), reason: request.reason))
+        await waitUntil { control.alert == .estopped }
 
         following.cancel()
+        client.disconnect()
+    }
+
+    @Test func `the e-stop pressed while reconnecting is sent once the hub is back`() async throws {
+        let client = SyncClient(
+            clientName: "test-phone",
+            transport: transport,
+            datagramTransport: InMemoryDatagramTransport(),
+            reconnectPolicy: ReconnectPolicy(initialDelay: .milliseconds(50), maxDelay: .milliseconds(50)),
+        )
+        let control = RobotControl(sync: client)
+        transport.refuseConnections(3)
+        client.connect(to: endpoint)
+        await waitUntil { control.isReconnecting && client.lastError != nil }
+
+        let engaging = Task { try await control.engageEstop() }
+        var peers = transport.peers.makeAsyncIterator()
+        let hub = try #require(await peers.next())
+        let call = try await nextCall(hub)
+        #expect(try JBSetEstop(serializedBytes: call.payload).engaged)
+        try await hub.reply(to: call)
+        try await engaging.value
+        client.disconnect()
+    }
+
+    @Test func `the e-stop is resent when the link drops before the reply`() async throws {
+        let client = SyncClient(
+            clientName: "test-phone",
+            transport: transport,
+            datagramTransport: InMemoryDatagramTransport(),
+            reconnectPolicy: ReconnectPolicy(initialDelay: .milliseconds(5), maxDelay: .milliseconds(20)),
+        )
+        let control = RobotControl(sync: client)
+        let firstHub = try await connectedHub(client, endpoint, transport)
+
+        let engaging = Task { try await control.engageEstop() }
+        _ = try await nextCall(firstHub)
+        await firstHub.fail()
+
+        var peers = transport.peers.makeAsyncIterator()
+        let secondHub = try #require(await peers.next())
+        let call = try await nextCall(secondHub)
+        try await secondHub.reply(to: call)
+        try await engaging.value
+        client.disconnect()
+    }
+
+    @Test func `the e-stop fails at once when the user disconnected`() async {
+        await #expect(throws: CallError.notConnected) { try await control.engageEstop() }
+    }
+
+    @Test func `the e-stop gives up when the hub stays unreachable`() async {
+        transport.refuseConnections(.max)
+        client.connect(to: endpoint)
+        await waitUntil { control.isReconnecting }
+        await #expect(throws: CallError.notConnected) {
+            try await control.engageEstop(patience: .milliseconds(100))
+        }
         client.disconnect()
     }
 

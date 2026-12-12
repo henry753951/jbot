@@ -6,12 +6,14 @@ import SwiftUI
 /// Results older than `staleAfter` are hidden, so boxes do not freeze on
 /// screen when the camera stops.
 struct DetectionsOverlay: View {
-    let detections: FrameDetections?
+    /// Read here rather than by the parent, so each result redraws only this layer.
+    let perception: Perception
     @State private var hiddenFrameID: UInt64?
 
     private static let staleAfter = Duration.seconds(1)
 
     var body: some View {
+        let detections = perception.latest
         Canvas { context, size in
             guard let detections, detections.frameID != hiddenFrameID else { return }
             for object in detections.objects {
@@ -21,7 +23,7 @@ struct DetectionsOverlay: View {
         .allowsHitTesting(false)
         .accessibilityElement()
         .accessibilityLabel(Text("Detected objects"))
-        .accessibilityValue(Text(summary))
+        .accessibilityValue(Text(summary(of: detections)))
         .task(id: detections?.frameID) {
             guard let frameID = detections?.frameID else { return }
             do {
@@ -54,7 +56,7 @@ struct DetectionsOverlay: View {
         context.draw(label, at: CGPoint(x: background.minX + 4, y: background.minY + 2), anchor: .topLeading)
     }
 
-    private var summary: String {
+    private func summary(of detections: FrameDetections?) -> String {
         guard let detections, detections.frameID != hiddenFrameID, !detections.objects.isEmpty else {
             return String(localized: "None")
         }

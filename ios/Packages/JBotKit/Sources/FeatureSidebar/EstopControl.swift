@@ -19,22 +19,35 @@ struct EstopControl: View {
             if case let .estopped(by, reason) = summary.mode {
                 latched(by: by, reason: reason)
             } else {
-                engageButton(isConnected: summary.isConnected)
+                engageButton(isEnabled: summary.isConnected || control.isReconnecting)
             }
             if let error {
-                Text(error)
+                Text("The robot was not stopped. \(error)")
                     .font(.footnote)
                     .foregroundStyle(.red)
                     .padding(.horizontal, Spacing.small)
                     .fixedSize(horizontal: false, vertical: true)
+            } else if !summary.isConnected, !summary.isEstopped {
+                Text(
+                    control
+                        .isReconnecting ? "Sends as soon as the hub is back." : "Connect to the hub to stop the robot.",
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, Spacing.small)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
+        // Pinned below the scrolling rows, so it must fit a landscape panel at
+        // any text size; the large content viewer shows the capped text.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityShowsLargeContentViewer()
         .sensoryFeedback(.impact(weight: .heavy, intensity: 1), trigger: engageTaps)
         .sensoryFeedback(.success, trigger: releases)
         .onChange(of: summary.isEstopped) { error = nil }
     }
 
-    private func engageButton(isConnected: Bool) -> some View {
+    private func engageButton(isEnabled: Bool) -> some View {
         Button {
             engageTaps += 1
             send { try await control.engageEstop() }
@@ -45,13 +58,15 @@ struct EstopControl: View {
                 Image(systemName: "exclamationmark.octagon.fill")
             }
             .font(.headline)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.roundedRectangle(radius: Radius.inset))
         .controlSize(.large)
         .tint(.red)
-        .disabled(!isConnected)
+        .disabled(!isEnabled)
         .accessibilityHint(Text("Stops the robot’s motors immediately."))
     }
 

@@ -90,7 +90,7 @@ private struct RootView: View {
             HomeView(
                 spatial: spatial,
                 perception: perception,
-                robotAlert: control.summary.alert,
+                robotAlert: control.alert,
                 onOpenSidebar: { isSidebarPresented = true },
                 onOpenSettings: { isSettingsPresented = true },
                 onScanRoom: scanRoom,

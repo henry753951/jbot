@@ -87,8 +87,10 @@ public struct RoomMapsView: View {
     private func row(_ map: RoomMapRecord) -> some View {
         let isActive = spatial.maps.active?.id == map.id
         return Button {
-            if !isActive {
-                spatial.activate(map)
+            guard !isActive else { return }
+            spatial.activate(map)
+            if spatial.maps.active?.id != map.id {
+                failure = String(localized: "“\(map.name)” could not be opened. Delete it and scan the room again.")
             }
         } label: {
             HStack {
@@ -109,6 +111,7 @@ public struct RoomMapsView: View {
             }
             .contentShape(.rect)
         }
+        .buttonStyle(.plain)
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .swipeActions {
             Button("Delete", systemImage: "trash", role: .destructive) { deleting = map }

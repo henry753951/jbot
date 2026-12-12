@@ -30,8 +30,10 @@ public final class Perception {
     @ObservationIgnored private let sync: SyncClient
     @ObservationIgnored private let spatial: any SpatialSession
     @ObservationIgnored private let modelURL: URL?
-    @ObservationIgnored private var model: YOLOModel?
+    @ObservationIgnored private var modelLoad: Task<Result<YOLOModel, any Error>, Never>?
     @ObservationIgnored private var pipeline: Task<Void, Never>?
+    /// Whether the running pipeline publishes frames for the inference service.
+    @ObservationIgnored private var isServingRemote = false
     @ObservationIgnored private var recent = RecentResults()
     private var presence: JBPresence?
     private static let imageFormatKey = "perception.imageFormat"
@@ -64,7 +66,8 @@ public final class Perception {
     public func run() async {
         async let config: Void = followConfig()
         async let presence: Void = followPresence()
-        _ = await (config, presence)
+        async let server: Void = followServerAvailability()
+        _ = await (config, presence, server)
         pipeline?.cancel()
     }
 
@@ -91,16 +94,29 @@ public final class Perception {
         }
     }
 
+    /// Frames for a service that is gone only cost encoding, battery and heat;
+    /// the server pipeline runs only while the service is there.
+    private func followServerAvailability() async {
+        for await isAvailable in Observations({ [unowned self] in serverUnavailableReason == nil }) {
+            if options.backend == .remote, isAvailable != isServingRemote {
+                restart()
+            }
+        }
+    }
+
     private func restart() {
         pipeline?.cancel()
         latest = nil
         stats = nil
         recent = RecentResults()
         let options = options
+        isServingRemote = options.backend == .remote && serverUnavailableReason == nil
         pipeline = Task { [weak self] in
             guard let detector = await self?.detector(for: options), !Task.isCancelled, let self else { return }
             logger.info("Detecting with \(String(describing: options.backend)) at up to \(options.maxFPS) fps")
             for await result in detector.detections(from: spatial.cameraFrames(), options: options) {
+                // A result already buffered when the backend changed is stale.
+                guard !Task.isCancelled else { break }
                 show(result)
             }
         }
@@ -111,25 +127,27 @@ public final class Perception {
         case .off:
             nil
         case .remote:
-            RemoteDetector(sync: sync, format: imageFormat)
+            isServingRemote ? RemoteDetector(sync: sync, format: imageFormat) : nil
         case .onDevice:
             await loadModel().map(OnDeviceDetector.init)
         }
     }
 
+    /// Loads the model once, however often the backend is switched while it loads.
     private func loadModel() async -> YOLOModel? {
-        if let model { return model }
         guard let modelURL else { return nil }
+        let load = modelLoad ?? Task.detached(priority: .userInitiated) {
+            Result { try YOLOModel(compiledModelAt: modelURL) }
+        }
+        modelLoad = load
         isLoadingModel = true
-        defer { isLoadingModel = false }
-        do {
-            let model = try await Task.detached(priority: .userInitiated) {
-                try YOLOModel(compiledModelAt: modelURL)
-            }.value
-            self.model = model
+        let result = await load.value
+        isLoadingModel = false
+        switch result {
+        case let .success(model):
             onDeviceUnavailableReason = nil
             return model
-        } catch {
+        case let .failure(error):
             logger.error("Loading the detection model failed: \(error)")
             onDeviceUnavailableReason = error.localizedDescription
             return nil

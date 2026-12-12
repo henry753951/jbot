@@ -52,9 +52,14 @@ public final class SyncClient {
     @ObservationIgnored private let transport: any SyncTransport
     @ObservationIgnored private let datagramTransport: any DatagramTransport
     @ObservationIgnored private let reconnectPolicy: ReconnectPolicy
+    @ObservationIgnored private let silenceTimeout: Duration
     @ObservationIgnored private let logger = Logger(subsystem: "JBotSync", category: "SyncClient")
     @ObservationIgnored private var runTask: Task<Void, Never>?
     @ObservationIgnored private var outbox: AsyncStream<Data>.Continuation?
+    /// Stream samples too large for a datagram (camera frames), newest only, so
+    /// a slow link drops old samples instead of queueing calls behind them.
+    @ObservationIgnored private var largeSampleOutbox: AsyncStream<Data>.Continuation?
+    @ObservationIgnored private var lastReceived = ContinuousClock.now
     @ObservationIgnored private var datagramOutbox: AsyncStream<Data>.Continuation?
     @ObservationIgnored private var welcomes: AsyncStream<JBWelcome>.Continuation?
     @ObservationIgnored private var subscribedTopics: [String] = []
@@ -78,11 +83,13 @@ public final class SyncClient {
         transport: any SyncTransport = WebSocketTransport(),
         datagramTransport: any DatagramTransport = UDPTransport(),
         reconnectPolicy: ReconnectPolicy = ReconnectPolicy(),
+        silenceTimeout: Duration = .seconds(6),
     ) {
         self.clientName = clientName
         self.transport = transport
         self.datagramTransport = datagramTransport
         self.reconnectPolicy = reconnectPolicy
+        self.silenceTimeout = silenceTimeout
     }
 
     /// Connects to `endpoint`, replacing any current connection, and reconnects
@@ -110,7 +117,7 @@ public final class SyncClient {
     /// Sends `message` on a `state` or `stream` topic if connected; otherwise
     /// drops it. State topics also update the local retained value and local
     /// subscribers immediately. Stream samples up to `maxDatagramBytes` go by
-    /// UDP while attached.
+    /// UDP while attached; larger ones replace any not yet sent.
     public func publish<Message>(_ topic: Topic<Message>, _ message: Message) {
         precondition(topic.kind != .command, "\(topic.name) is a command topic; call it instead")
         precondition(topic.owner == .phone || topic.owner == .any, "The phone may not publish \(topic.name)")
@@ -130,6 +137,8 @@ public final class SyncClient {
         let data = Self.serialize(frame)
         if topic.kind == .stream, data.count <= Self.maxDatagramBytes, let datagramOutbox {
             datagramOutbox.yield(data)
+        } else if topic.kind == .stream, data.count > Self.maxDatagramBytes, let largeSampleOutbox {
+            largeSampleOutbox.yield(data)
         } else {
             outbox.yield(data)
         }
@@ -250,13 +259,21 @@ public final class SyncClient {
 
     private func runSession(on connection: any SyncConnection, host: String) async throws {
         let (outgoing, outbox) = AsyncStream.makeStream(of: Data.self)
+        let (largeSamples, largeSampleOutbox) = AsyncStream.makeStream(
+            of: Data.self,
+            bufferingPolicy: .bufferingNewest(1),
+        )
         let (welcomes, welcomeContinuation) = AsyncStream.makeStream(of: JBWelcome.self)
         self.outbox = outbox
+        self.largeSampleOutbox = largeSampleOutbox
         self.welcomes = welcomeContinuation
+        lastReceived = .now
         defer {
             self.outbox = nil
+            self.largeSampleOutbox = nil
             self.welcomes = nil
             outbox.finish()
+            largeSampleOutbox.finish()
             welcomeContinuation.finish()
             connection.close()
             for continuation in pendingCalls.values {
@@ -282,6 +299,12 @@ public final class SyncClient {
         try await withThrowingTaskGroup { group in
             group.addTask {
                 for await message in outgoing {
+                    try await connection.send(message)
+                }
+            }
+            // A second sender, so at most one large sample is ever ahead of a call.
+            group.addTask {
+                for await message in largeSamples {
                     try await connection.send(message)
                 }
             }
@@ -314,6 +337,11 @@ public final class SyncClient {
             frame.timeSync = timeSync
             outbox?.yield(Self.serialize(frame))
             try await Task.sleep(for: Self.timeSyncInterval)
+            // The hub answers every TimeSync; a dead Wi-Fi link can leave the
+            // socket open for minutes without an error.
+            if ContinuousClock.now - lastReceived > silenceTimeout {
+                throw SyncError.hubStoppedResponding
+            }
         }
     }
 
@@ -374,6 +402,9 @@ public final class SyncClient {
     }
 
     private func handle(_ message: Data, viaDatagram: Bool = false) {
+        if !viaDatagram {
+            lastReceived = .now
+        }
         let frame: JBFrame
         do {
             frame = try JBFrame(serializedBytes: message)

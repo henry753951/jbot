@@ -55,7 +55,8 @@ public final class ARKitSpatialSession: SpatialSession {
     }
 
     public var scanUnavailableReason: String? {
-        lidarUnavailableReason ?? (cameraControl.mode == .camera
+        // A scan started mid-switch would run on a session camera mode is about to pause.
+        lidarUnavailableReason ?? (cameraControl.mode == .camera || cameraControl.isSwitchingMode
             ? String(localized: "Switch back to tracking to scan the room.") : nil)
     }
 
@@ -170,7 +171,13 @@ public final class ARKitSpatialSession: SpatialSession {
     /// resumes and the error is rethrown.
     func enterCameraMode(_ settings: CaptureCameraSettings) async throws -> CaptureConfiguration {
         let started = ContinuousClock.now
-        cameraModeWorldMap = try? await archivedWorldMap()
+        // While relocalizing, the session's frame is not yet the map's: relocalizing
+        // against its world map later would report a match in the wrong frame.
+        let isInMapFrame = maps.active == nil || tracking == .tracking || tracking == .limited
+        let activeMap = maps.active?.id
+        let worldMap = isInMapFrame ? try? await archivedWorldMap() : nil
+        // A map activated while archiving makes this world map stale.
+        cameraModeWorldMap = maps.active?.id == activeMap ? worldMap : nil
         session.pause()
         relocalizationLogger.info("""
         Camera mode: ARKit paused, world map kept in memory \

@@ -23,6 +23,26 @@ struct FrameRateGate {
     }
 }
 
+/// `maxFPS`, halved while the phone runs hot (`.serious` or worse), for
+/// both backends: inference and frame encoding both heat a phone in its mount.
+struct ThermalFrameGate {
+    private var gate: FrameRateGate
+    private var hotGate: FrameRateGate
+
+    init(maxFPS: Double) {
+        gate = FrameRateGate(maxFPS: maxFPS)
+        hotGate = FrameRateGate(maxFPS: maxFPS / 2)
+    }
+
+    mutating func admits(
+        _ capturedAt: Date,
+        thermalState: ProcessInfo.ThermalState = ProcessInfo.processInfo.thermalState,
+    ) -> Bool {
+        thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+            ? hotGate.admits(capturedAt) : gate.admits(capturedAt)
+    }
+}
+
 /// Core ML on the phone: one prediction at a time on the newest frame, at
 /// `PerceptionOptions.maxFPS`, halved while the phone runs hot.
 public struct OnDeviceDetector: Detector {
@@ -40,12 +60,9 @@ public struct OnDeviceDetector: Detector {
         let model = model
         return AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let worker = Task.detached(priority: .userInitiated) {
-                var gate = FrameRateGate(maxFPS: options.maxFPS)
-                var hotGate = FrameRateGate(maxFPS: options.maxFPS / 2)
+                var gate = ThermalFrameGate(maxFPS: options.maxFPS)
                 for await frame in frames {
-                    let isHot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious
-                        .rawValue
-                    guard isHot ? hotGate.admits(frame.capturedAt) : gate.admits(frame.capturedAt) else { continue }
+                    guard gate.admits(frame.capturedAt) else { continue }
                     do {
                         try await continuation.yield(model.detect(frame, threshold: options.confidenceThreshold))
                     } catch {

@@ -19,16 +19,13 @@ struct CameraControlsPanel: View {
                 DetectionRow(perception: perception, showsReadout: $showsReadout, onClose: onClose)
                 modeRow
                 if !parameters.isEmpty {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: Spacing.small) {
-                            ForEach(parameters) { option in
-                                InsetChip(option.title, isSelected: option == shownParameter) {
-                                    parameter = option
-                                }
+                    ChipStrip(spacing: Spacing.small) {
+                        ForEach(parameters) { option in
+                            InsetChip(option.title, isSelected: option == shownParameter) {
+                                parameter = option
                             }
                         }
                     }
-                    .scrollIndicators(.hidden)
                     ParameterControl(camera: camera, parameter: shownParameter)
                         .frame(minHeight: 32)
                 }
@@ -58,20 +55,17 @@ struct CameraControlsPanel: View {
                 ProgressView()
                     .controlSize(.small)
             } else if camera.mode == .camera {
-                ScrollView(.horizontal) {
-                    HStack(spacing: Spacing.xSmall) {
-                        ForEach(camera.capabilities.lenses) { lens in
-                            InsetChip(lens.title, isSelected: lens.id == selectedLensID) {
-                                camera.settings.capture.lensID = lens.id
-                            }
-                            .accessibilityLabel(Text(
-                                lens
-                                    .isVirtual ? "\(lens.title) lens, switches automatically" : "\(lens.title) lens",
-                            ))
+                ChipStrip(spacing: Spacing.xSmall) {
+                    ForEach(camera.capabilities.lenses) { lens in
+                        InsetChip(lens.title, isSelected: lens.id == selectedLensID) {
+                            camera.settings.capture.lensID = lens.id
                         }
+                        .accessibilityLabel(Text(
+                            lens
+                                .isVirtual ? "\(lens.title) lens, switches automatically" : "\(lens.title) lens",
+                        ))
                     }
                 }
-                .scrollIndicators(.hidden)
             } else {
                 Text("Pose tracking owns the camera")
                     .font(.caption)
@@ -234,19 +228,16 @@ private struct ParameterControl: View {
         let formats = isTracking ? camera.capabilities.trackingFormats : camera.capabilities.captureFormats
         let path: WritableKeyPath<CameraSettings, String?> = isTracking ? \.tracking.formatID : \.capture.formatID
         let selected = camera.settings[keyPath: path]
-        return ScrollView(.horizontal) {
-            HStack(spacing: Spacing.xSmall) {
-                InsetChip(String(localized: "Default"), isSelected: selected == nil) {
-                    camera.settings[keyPath: path] = nil
-                }
-                ForEach(formats) { format in
-                    InsetChip(format.title, isSelected: selected == format.id) {
-                        camera.settings[keyPath: path] = format.id
-                    }
+        return ChipStrip(spacing: Spacing.xSmall) {
+            InsetChip(String(localized: "Default"), isSelected: selected == nil) {
+                camera.settings[keyPath: path] = nil
+            }
+            ForEach(formats) { format in
+                InsetChip(format.title, isSelected: selected == format.id) {
+                    camera.settings[keyPath: path] = format.id
                 }
             }
         }
-        .scrollIndicators(.hidden)
     }
 
     private var exposureSlider: some View {
@@ -301,16 +292,13 @@ private struct ParameterControl: View {
             (String(localized: "Tungsten"), .preset(.tungsten)),
             (String(localized: "Fluorescent"), .preset(.fluorescent)),
         ]
-        return ScrollView(.horizontal) {
-            HStack(spacing: Spacing.xSmall) {
-                ForEach(options, id: \.0) { title, setting in
-                    InsetChip(title, isSelected: current == setting) {
-                        camera.settings[keyPath: path] = setting
-                    }
+        return ChipStrip(spacing: Spacing.xSmall) {
+            ForEach(options, id: \.0) { title, setting in
+                InsetChip(title, isSelected: current == setting) {
+                    camera.settings[keyPath: path] = setting
                 }
             }
         }
-        .scrollIndicators(.hidden)
     }
 
     private var focusControl: some View {
@@ -369,5 +357,58 @@ private struct LabeledSlider: View {
                 .frame(minWidth: 64, alignment: .trailing)
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// Chips in a row that scrolls sideways, out to the panel's trailing edge
+/// (it sits in `Spacing.medium` of padding). An edge fades out while chips
+/// are hidden past it, so a cut-off chip reads as more to scroll to.
+private struct ChipStrip<Content: View>: View {
+    let spacing: CGFloat
+    @ViewBuilder let content: Content
+    @State private var hidden = HiddenEdges()
+
+    private struct HiddenEdges: Equatable {
+        var leading = false
+        var trailing = false
+    }
+
+    private var fadeWidth: CGFloat { Spacing.xLarge }
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: spacing) {
+                content
+            }
+        }
+        .scrollIndicators(.hidden)
+        .contentMargins(.trailing, Spacing.medium, for: .scrollContent)
+        .onScrollGeometryChange(for: HiddenEdges.self) { geometry in
+            let offset = geometry.contentOffset.x + geometry.contentInsets.leading
+            let visibleEnd = geometry.contentOffset.x + geometry.containerSize.width - geometry.contentInsets.trailing
+            return HiddenEdges(
+                leading: offset > 1,
+                trailing: visibleEnd < geometry.contentSize.width - 1,
+            )
+        } action: { _, edges in
+            hidden = edges
+        }
+        .mask {
+            HStack(spacing: 0) {
+                fade(to: .leading, isShown: hidden.leading)
+                Rectangle()
+                fade(to: .trailing, isShown: hidden.trailing)
+            }
+        }
+        .padding(.trailing, -Spacing.medium)
+    }
+
+    private func fade(to edge: HorizontalEdge, isShown: Bool) -> some View {
+        LinearGradient(
+            colors: [.black, .black.opacity(isShown ? 0 : 1)],
+            startPoint: edge == .leading ? .trailing : .leading,
+            endPoint: edge == .leading ? .leading : .trailing,
+        )
+        .frame(width: fadeWidth)
     }
 }

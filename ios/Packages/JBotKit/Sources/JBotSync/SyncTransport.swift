@@ -32,6 +32,7 @@ public enum SyncError: Error, Equatable, LocalizedError {
     case closedByHub
     case unexpectedTextMessage
     case invalidDatagramPort
+    case hubStoppedResponding
 
     public var errorDescription: String? {
         switch self {
@@ -39,6 +40,7 @@ public enum SyncError: Error, Equatable, LocalizedError {
         case .closedByHub: "The hub closed the connection."
         case .unexpectedTextMessage: "The hub sent a text message; the sync protocol is binary only."
         case .invalidDatagramPort: "The hub announced an invalid UDP port."
+        case .hubStoppedResponding: "The hub stopped responding."
         }
     }
 }

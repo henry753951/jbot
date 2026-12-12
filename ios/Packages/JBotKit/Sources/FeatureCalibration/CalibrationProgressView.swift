@@ -34,6 +34,7 @@ struct CalibrationProgressView: View {
             Spacer(minLength: 0)
             Button(role: .destructive, action: onCancel) {
                 Label("Cancel Calibration", systemImage: "stop.fill")
+                    .minimumScaleFactor(0.5)
                     .frame(maxWidth: 360)
             }
             .buttonStyle(.borderedProminent)

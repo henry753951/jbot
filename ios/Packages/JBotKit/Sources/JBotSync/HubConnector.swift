@@ -39,20 +39,30 @@ public final class HubConnector {
     public private(set) var currentHub: DiscoveredHub?
     /// Set by `disconnect()` until a hub is chosen or `connect()` is called.
     public private(set) var isPaused = false
+    /// Advertised hubs whose last resolve failed: Bonjour keeps stale
+    /// entries for a while, and automatic should not wait on one of them.
+    private var unresolvable: Set<String> = []
 
     @ObservationIgnored private let sync: SyncClient
     @ObservationIgnored private let discovery: any HubDiscovery
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var reconciling: Task<Void, Never>?
     @ObservationIgnored private let logger = Logger(subsystem: "JBotSync", category: "HubConnector")
+    @ObservationIgnored private let resolveRetryDelay: Duration
 
     private static let choiceKey = "hub.choice"
     private static let lastHubKey = "hub.lastName"
 
-    public init(sync: SyncClient, discovery: any HubDiscovery, defaults: UserDefaults = .standard) {
+    public init(
+        sync: SyncClient,
+        discovery: any HubDiscovery,
+        defaults: UserDefaults = .standard,
+        resolveRetryDelay: Duration = .seconds(2),
+    ) {
         self.sync = sync
         self.discovery = discovery
         self.defaults = defaults
+        self.resolveRetryDelay = resolveRetryDelay
         choice = Self.savedChoice(in: defaults)
     }
 
@@ -61,7 +71,9 @@ public final class HubConnector {
         switch choice {
         case .automatic:
             let last = defaults.string(forKey: Self.lastHubKey)
-            return browse.hubs.first { $0.name == last } ?? browse.hubs.first
+            let resolvable = browse.hubs.filter { !unresolvable.contains($0.name) }
+            let candidates = resolvable.isEmpty ? browse.hubs : resolvable
+            return candidates.first { $0.name == last } ?? candidates.first
         case let .named(name):
             return browse.hubs.first { $0.name == name }
         case .manual:
@@ -162,12 +174,20 @@ public final class HubConnector {
         do {
             endpoint = try await discovery.resolve(hub)
         } catch {
-            if !(error is CancellationError) {
-                logger.notice("Resolving \(hub.name, privacy: .public) failed: \(error.localizedDescription)")
+            guard !(error is CancellationError), !Task.isCancelled else { return }
+            logger.notice("Resolving \(hub.name, privacy: .public) failed: \(error.localizedDescription)")
+            // Nothing else would try again while the browse stays the same.
+            unresolvable.insert(hub.name)
+            if browse.hubs.allSatisfy({ unresolvable.contains($0.name) }) {
+                unresolvable.removeAll()
             }
+            try? await Task.sleep(for: resolveRetryDelay)
+            guard !Task.isCancelled else { return }
+            reconcile(reresolve: true)
             return
         }
         guard !Task.isCancelled, !isPaused else { return }
+        unresolvable.remove(hub.name)
         currentHub = hub
         defaults.set(hub.name, forKey: Self.lastHubKey)
         if sync.endpoint != endpoint || sync.state == .disconnected {

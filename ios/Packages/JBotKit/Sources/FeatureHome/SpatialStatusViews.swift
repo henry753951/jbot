@@ -63,8 +63,8 @@ struct TrackingStatusChip: View {
 }
 
 /// Explains states that need the user: no camera access, a failed session, a
-/// relocalization that is not finding the map, tracking paused for camera
-/// mode, or a smudged lens.
+/// relocalization that is not finding the map, or a smudged lens; offers to
+/// resume tracking in camera mode.
 struct SpatialNotices: View {
     let spatial: any SpatialSession
     let onScanRoom: (() -> Void)?
@@ -112,13 +112,13 @@ struct SpatialNotices: View {
             }
         case .starting, .running, .interrupted:
             if spatial.camera.mode == .camera {
-                Notice(
-                    title: "Tracking Is Paused",
-                    message: "Camera mode has the camera, so the robot’s position isn’t updated. Switch back to find the map again.",
-                ) {
-                    Button("Resume Tracking") { Task { await spatial.camera.setMode(.tracking) } }
-                        .disabled(spatial.camera.isSwitchingMode)
+                // The tracking chip already says tracking is paused; this only offers the way back.
+                GlassCapsuleButton("Resume Tracking", systemImage: "location.viewfinder") {
+                    Task { await spatial.camera.setMode(.tracking) }
                 }
+                .disabled(spatial.camera.isSwitchingMode)
+                .accessibilityHint(Text("Camera mode has the camera, so the robot’s position isn’t updated."))
+                .padding(.top, Spacing.medium)
                 .transition(.opacity)
             } else if isRelocalizationSlow, spatial.tracking == .relocalizing, let map = spatial.maps.active {
                 Notice(

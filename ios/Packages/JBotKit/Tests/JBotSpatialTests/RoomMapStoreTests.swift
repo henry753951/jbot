@@ -79,4 +79,47 @@ struct RoomMapStoreTests {
         relaunched.setActive(nil)
         #expect(RoomMapLibrary(store: store, defaults: defaults).active == nil)
     }
+
+    @Test func `a map with an unreadable record is left out and the rest still list`() throws {
+        let good = RoomMapRecord(id: UUID(), name: "Good", createdAt: .now)
+        let corrupt = RoomMapRecord(id: UUID(), name: "Corrupt", createdAt: .now)
+        try store.save(good, worldMap: Data([1]), layout: JBRoomMap(), room: nil)
+        try store.save(corrupt, worldMap: Data([1]), layout: JBRoomMap(), room: nil)
+        try Data("{".utf8).write(to: store.directory.appending(path: corrupt.id.uuidString).appending(path: "map.json"))
+        #expect(try store.records() == [good])
+    }
+
+    @MainActor
+    @Test func `a map with an unreadable layout cannot become active, now or after a relaunch`() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "RoomMapStoreTests-\(UUID().uuidString)"))
+        let library = RoomMapLibrary(store: store, defaults: defaults)
+        let record = RoomMapRecord(id: UUID(), name: "Lab", createdAt: .now)
+        try await library.add(record, worldMap: Data([1]), layout: layout(id: record.id, walls: 2), room: nil)
+        try Data("not a layout".utf8).write(
+            to: store.directory.appending(path: record.id.uuidString).appending(path: "layout.pb"),
+        )
+
+        let relaunched = RoomMapLibrary(store: store, defaults: defaults)
+        #expect(relaunched.records == [record])
+        #expect(relaunched.active == nil && relaunched.activeLayout == nil)
+
+        let session = SimulatedSpatialSession(maps: relaunched)
+        session.activate(record)
+        #expect(relaunched.active == nil)
+        #expect(session.tracking == .noMap)
+    }
+
+    @MainActor
+    @Test func `deleting the active map leaves no map active, now or after a relaunch`() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "RoomMapStoreTests-\(UUID().uuidString)"))
+        let library = RoomMapLibrary(store: store, defaults: defaults)
+        let record = RoomMapRecord(id: UUID(), name: "Lab", createdAt: .now)
+        try await library.add(record, worldMap: Data([1]), layout: layout(id: record.id, walls: 2), room: nil)
+        let session = SimulatedSpatialSession(maps: library)
+
+        try session.delete(record)
+        #expect(library.records.isEmpty && library.active == nil && library.activeLayout == nil)
+        #expect(try store.records().isEmpty)
+        #expect(RoomMapLibrary(store: store, defaults: defaults).active == nil)
+    }
 }

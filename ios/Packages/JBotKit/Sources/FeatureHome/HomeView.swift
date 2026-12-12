@@ -62,9 +62,9 @@ public struct HomeView<Camera: View>: View {
     public var body: some View {
         primary
             .ignoresSafeArea()
-            .overlay(alignment: .top) {
+            .overlay {
                 if layoutMode != .map {
-                    StatusBarScrim()
+                    HUDScrim()
                 }
             }
             .overlay {
@@ -88,7 +88,7 @@ public struct HomeView<Camera: View>: View {
             camera(layoutMode != .map)
                 .opacity(layoutMode == .map ? 0 : 1)
             if layoutMode != .map {
-                DetectionsOverlay(detections: perception.latest)
+                DetectionsOverlay(perception: perception)
                     .ignoresSafeArea()
             }
             if layoutMode == .map {
@@ -112,7 +112,9 @@ public struct HomeView<Camera: View>: View {
 
     /// Once a map exists, scanning lives in the control centre.
     private var showsScanPrompt: Bool {
-        guard spatial.maps.active == nil, layoutMode != .map else { return false }
+        // In camera mode the way back is Resume Tracking, not a disabled scan.
+        guard spatial.maps.active == nil, layoutMode != .map, spatial.camera.mode == .tracking,
+              !spatial.camera.isSwitchingMode else { return false }
         switch spatial.state {
         case .cameraDenied, .unsupported: return false
         case .starting, .running, .interrupted, .failed: return true
@@ -371,24 +373,42 @@ public struct HomeView<Camera: View>: View {
     }
 }
 
-/// Keeps the status bar legible over the camera image: a faint wash of the
-/// system background behind it, only where a status bar is shown.
-private struct StatusBarScrim: View {
+/// Keeps the status bar and the top and bottom HUD rows legible over any
+/// camera image: a faint wash of the system background behind each edge, so
+/// clear glass and its `.primary` symbols always sit on a backdrop of the
+/// opposite tone (dark symbols over a dark image in light mode, light ones
+/// over a bright image in dark mode).
+private struct HUDScrim: View {
     var body: some View {
         GeometryReader { proxy in
-            let inset = proxy.safeAreaInsets.top
-            if inset > 0 {
-                LinearGradient(
-                    colors: [Color(uiColor: .systemBackground).opacity(0.4), .clear],
-                    startPoint: .top,
-                    endPoint: .bottom,
-                )
-                .frame(height: inset + Spacing.large)
-                .offset(y: -inset)
+            let insets = proxy.safeAreaInsets
+            VStack(spacing: 0) {
+                wash(from: .top, to: .bottom)
+                    .frame(height: insets.top + Self.rowHeight)
+                Spacer(minLength: 0)
+                wash(from: .bottom, to: .top)
+                    .frame(height: insets.bottom + Self.rowHeight)
             }
+            .ignoresSafeArea()
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// The tallest HUD row (a large glass button) with its padding.
+    private static let rowHeight: CGFloat = 88
+
+    private func wash(from start: UnitPoint, to end: UnitPoint) -> some View {
+        let background = Color(uiColor: .systemBackground)
+        return LinearGradient(
+            stops: [
+                .init(color: background.opacity(0.5), location: 0),
+                .init(color: background.opacity(0.3), location: 0.55),
+                .init(color: background.opacity(0), location: 1),
+            ],
+            startPoint: start,
+            endPoint: end,
+        )
     }
 }
 
@@ -401,24 +421,26 @@ private struct ScanRoomPrompt: View {
         if isCompact {
             GlassIconButton("Scan Room", systemImage: "viewfinder") { onScanRoom?() }
                 .disabled(onScanRoom == nil)
-        } else {
-            VStack(spacing: Spacing.medium) {
-                GlassCapsuleButton("Scan Room", systemImage: "viewfinder") { onScanRoom?() }
-                    .disabled(onScanRoom == nil)
-                Group {
-                    if let unavailableReason {
-                        Text(unavailableReason)
-                    } else {
-                        Text("Walk the room once so the robot knows where it is.")
-                    }
+                .accessibilityHint(Text(
+                    unavailableReason ??
+                        String(localized: "Walk the room once so the robot knows where it is."),
+                ))
+        } else if let unavailableReason {
+            // Bare text is unreadable over a bright camera image.
+            HUDPanel {
+                Label {
+                    Text(unavailableReason)
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "viewfinder")
                 }
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: 320)
-            .hudChrome()
+        } else {
+            GlassCapsuleButton("Scan Room", systemImage: "viewfinder") { onScanRoom?() }
+                .accessibilityHint(Text("Walk the room once so the robot knows where it is."))
         }
     }
 }

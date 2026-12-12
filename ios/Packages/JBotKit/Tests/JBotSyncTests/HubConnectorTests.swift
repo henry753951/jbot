@@ -43,6 +43,40 @@ struct HubConnectorTests {
         client.disconnect()
     }
 
+    @Test func `automatic moves on from a hub that does not resolve`() async {
+        let discovery = SimulatedHubDiscovery(HubBrowse(hubs: [garage, studio]), addresses: ["studio": first])
+        let connector = HubConnector(
+            sync: client,
+            discovery: discovery,
+            defaults: defaults,
+            resolveRetryDelay: .milliseconds(10),
+        )
+        let running = run(connector)
+
+        await connected(to: first)
+        #expect(connector.currentHub == studio)
+        running.cancel()
+        client.disconnect()
+    }
+
+    @Test func `keeps resolving a hub that did not answer at first`() async {
+        let discovery = SimulatedHubDiscovery(HubBrowse(hubs: [studio]))
+        let connector = HubConnector(
+            sync: client,
+            discovery: discovery,
+            defaults: defaults,
+            resolveRetryDelay: .milliseconds(10),
+        )
+        let running = run(connector)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(connector.status == .searching)
+
+        discovery.move("studio", to: first)
+        await connected(to: first)
+        running.cancel()
+        client.disconnect()
+    }
+
     @Test func `follows a hub that moved to another address`() async throws {
         let discovery = SimulatedHubDiscovery(HubBrowse(hubs: [studio]), addresses: ["studio": first])
         let connector = HubConnector(sync: client, discovery: discovery, defaults: defaults)

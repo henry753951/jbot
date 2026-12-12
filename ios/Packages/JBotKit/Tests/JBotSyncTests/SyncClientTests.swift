@@ -143,6 +143,56 @@ struct SyncClientTests {
         #expect(client.state == .disconnected)
     }
 
+    @Test func `reconnects when the hub stops answering`() async throws {
+        let client = SyncClient(
+            clientName: "test-phone",
+            transport: transport,
+            datagramTransport: InMemoryDatagramTransport(),
+            reconnectPolicy: ReconnectPolicy(initialDelay: .milliseconds(5), maxDelay: .milliseconds(20)),
+            silenceTimeout: .milliseconds(500),
+        )
+        var peers = transport.peers.makeAsyncIterator()
+        client.connect(to: endpoint)
+        // The first hub never reads, so it never answers TimeSync.
+        _ = try #require(await peers.next())
+
+        await waitUntil { client.lastError as? SyncError == .hubStoppedResponding }
+        let secondHub = try #require(await peers.next())
+        #expect(try await secondHub.nextFrame()?.hello.role == .phone)
+        client.disconnect()
+    }
+
+    @Test func `large stream samples do not queue up ahead of calls`() async throws {
+        // Each camera frame takes 20 ms to send, like a busy Wi-Fi link.
+        let slowLink = SlowTransport(transport)
+        let client = SyncClient(
+            clientName: "test-phone",
+            transport: slowLink,
+            datagramTransport: InMemoryDatagramTransport(),
+        )
+        let hub = try await connectedHub(client, endpoint, transport)
+        _ = try await hub.nextFrame()
+        for id in 1 ... 50 {
+            var frame = JBCameraFrame()
+            frame.frameID = UInt64(id)
+            frame.data = Data(repeating: 0xFF, count: 40000)
+            client.publish(Topics.cameraFrame, frame)
+        }
+        let call = Task { try await client.call(Topics.calibrationStart, JBStartCalibration()) }
+
+        var framesAheadOfCall: [UInt64] = []
+        while let frame = try await hub.nextFrame() {
+            if case let .call(request) = frame.body {
+                try await hub.reply(to: request)
+                break
+            }
+            try framesAheadOfCall.append(JBCameraFrame(serializedBytes: frame.publish.payload).frameID)
+        }
+        try await call.value
+        #expect(framesAheadOfCall.count <= 1)
+        client.disconnect()
+    }
+
     @Test func `backoff doubles up to the limit`() {
         let policy = ReconnectPolicy(initialDelay: .milliseconds(500), maxDelay: .seconds(3))
         let delays = (1 ... 5).map { policy.delay(afterFailures: $0) }
@@ -151,5 +201,37 @@ struct SyncClientTests {
 
     private func connect() async throws -> HubPeer {
         try await connectedHub(client, endpoint, transport)
+    }
+}
+
+/// Sends messages larger than a datagram slowly, as a congested link would.
+private struct SlowTransport: SyncTransport {
+    let base: InMemoryTransport
+
+    init(_ base: InMemoryTransport) {
+        self.base = base
+    }
+
+    func connect(to endpoint: HubEndpoint) async throws -> any SyncConnection {
+        try await SlowConnection(base: base.connect(to: endpoint))
+    }
+
+    private struct SlowConnection: SyncConnection {
+        let base: any SyncConnection
+
+        var incoming: AsyncThrowingStream<Data, any Error> {
+            base.incoming
+        }
+
+        func send(_ message: Data) async throws {
+            if message.count > SyncClient.maxDatagramBytes {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            try await base.send(message)
+        }
+
+        func close() {
+            base.close()
+        }
     }
 }

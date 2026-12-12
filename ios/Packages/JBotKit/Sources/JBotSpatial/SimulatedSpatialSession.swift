@@ -36,7 +36,8 @@ public final class SimulatedSpatialSession: SpatialSession {
     }
 
     public var scanUnavailableReason: String? {
-        cameraControl.mode == .camera ? String(localized: "Switch back to tracking to scan the room.") : nil
+        cameraControl.mode == .camera || cameraControl.isSwitchingMode
+            ? String(localized: "Switch back to tracking to scan the room.") : nil
     }
 
     public func cameraFrames() -> AsyncStream<CameraFrame> {

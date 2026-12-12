@@ -7,7 +7,8 @@ import os
 import Synchronization
 
 /// The inference service: publishes frames on `camera/frame` as the config
-/// shapes them, one encode in flight on the newest frame, and follows
+/// shapes them, one encode in flight on the newest frame, at half rate while
+/// the phone runs hot, and follows
 /// `perception/detections` for the frames this phone published.
 public struct RemoteDetector: Detector {
     private let sync: SyncClient
@@ -58,7 +59,7 @@ public struct RemoteDetector: Detector {
             logger.error("Frame publishing unavailable: \(error)")
             return
         }
-        var gate = FrameRateGate(maxFPS: options.maxFPS)
+        var gate = ThermalFrameGate(maxFPS: options.maxFPS)
         for await frame in frames {
             guard gate.admits(frame.capturedAt) else { continue }
             do {

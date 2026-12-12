@@ -46,15 +46,9 @@ struct ControlCentrePanel: View {
                             RowDivider()
                             DriveReadout(sync: sync, isVisible: isVisible)
                         } footer: {
-                            if let explanation = control.summary.modeLock?.explanation ?? modeError {
-                                Text(explanation)
-                            }
+                            ModeFooter(control: control, modeError: modeError)
                         }
-                        if control.summary.isConnected {
-                            PanelSection("Online") {
-                                OnlineRows(control: control)
-                            }
-                        }
+                        OnlineSection(control: control)
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -62,7 +56,32 @@ struct ControlCentrePanel: View {
                 EstopControl(control: control)
             }
         }
-        .onChange(of: control.summary.mode) { modeError = nil }
+        // Not `summary.mode`: the summary also changes with every presence update.
+        .onChange(of: control.state) { modeError = nil }
+    }
+}
+
+/// Reads the control summary in a leaf, so presence updates redraw only this.
+private struct ModeFooter: View {
+    let control: RobotControl
+    let modeError: String?
+
+    var body: some View {
+        if let explanation = control.summary.modeLock?.explanation ?? modeError {
+            Text(explanation)
+        }
+    }
+}
+
+private struct OnlineSection: View {
+    let control: RobotControl
+
+    var body: some View {
+        if control.summary.isConnected {
+            PanelSection("Online") {
+                OnlineRows(control: control)
+            }
+        }
     }
 }
 
@@ -113,8 +132,25 @@ struct RowGroup<Rows: View>: View {
 }
 
 struct RowDivider: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
-        Divider().padding(.leading, RowMetrics.textInset)
+        Divider().padding(.leading, dynamicTypeSize.isAccessibilitySize ? Spacing.large : RowMetrics.textInset)
+    }
+}
+
+/// A row's leading symbol. It is decorative and sits in a fixed-width column,
+/// so at accessibility text sizes it is left out rather than overlapping the title.
+struct RowIcon: View {
+    let systemImage: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if !dynamicTypeSize.isAccessibilitySize {
+            Image(systemName: systemImage)
+                .frame(width: RowMetrics.iconWidth)
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -132,6 +168,7 @@ struct PanelRow<Value: View>: View {
     let systemImage: String
     let action: (() -> Void)?
     let value: Value
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(
         title: LocalizedStringKey,
@@ -165,16 +202,26 @@ struct PanelRow<Value: View>: View {
     }
 
     private func label(navigates: Bool) -> some View {
-        HStack(spacing: Spacing.medium) {
-            Image(systemName: systemImage)
+        // At accessibility sizes the value goes under the title, so neither is cut to a few letters.
+        let stacks = dynamicTypeSize.isAccessibilitySize
+        let titleAndValue = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xSmall))
+            : AnyLayout(HStackLayout(spacing: Spacing.medium))
+        return HStack(spacing: Spacing.medium) {
+            RowIcon(systemImage: systemImage)
                 .foregroundStyle(.secondary)
-                .frame(width: RowMetrics.iconWidth)
-                .accessibilityHidden(true)
-            title
-            Spacer(minLength: Spacing.small)
-            value
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            titleAndValue {
+                title
+                if !stacks {
+                    Spacer(minLength: Spacing.small)
+                }
+                value
+                    .foregroundStyle(.secondary)
+                    .lineLimit(stacks ? nil : 1)
+            }
+            if stacks {
+                Spacer(minLength: 0)
+            }
             if navigates {
                 Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
@@ -197,9 +244,7 @@ struct ActionRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Spacing.medium) {
-                Image(systemName: systemImage)
-                    .frame(width: RowMetrics.iconWidth)
-                    .accessibilityHidden(true)
+                RowIcon(systemImage: systemImage)
                 Text(title)
                 Spacer(minLength: 0)
             }

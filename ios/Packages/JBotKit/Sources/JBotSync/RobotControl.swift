@@ -113,6 +113,9 @@ public struct ControlSummary: Equatable, Sendable {
 public final class RobotControl {
     public private(set) var state: JBControlState?
     public private(set) var presence: JBPresence?
+    /// `summary.alert`, stored so views that show only the alert are not
+    /// invalidated by every presence update (round trips change every few seconds).
+    public private(set) var alert: ControlSummary.Alert?
 
     @ObservationIgnored private let sync: SyncClient
 
@@ -140,12 +143,19 @@ public final class RobotControl {
     public func run() async {
         async let state: Void = followState()
         async let presence: Void = followPresence()
-        _ = await (state, presence)
+        async let alert: Void = followAlert()
+        _ = await (state, presence, alert)
     }
 
     private func followState() async {
         for await state in sync.subscribe(Topics.controlState) {
             self.state = state
+        }
+    }
+
+    private func followAlert() async {
+        for await alert in Observations({ [unowned self] in summary.alert }) where alert != self.alert {
+            self.alert = alert
         }
     }
 
@@ -155,12 +165,54 @@ public final class RobotControl {
         }
     }
 
-    /// Asks the robot to stop and latch. Anyone may; it succeeds once the robot accepts.
-    public func engageEstop() async throws {
+    /// Whether the hub link is down but being re-established, so a command
+    /// sent now waits for it rather than failing.
+    public var isReconnecting: Bool {
+        switch sync.state {
+        case .connecting, .waitingToRetry: true
+        case .connected, .disconnected: false
+        }
+    }
+
+    /// Asks the robot to stop and latch. Anyone may; it succeeds once the robot
+    /// accepts. While the link is reconnecting, or drops before the reply, it
+    /// keeps trying for up to `patience`: one tap must not be lost to a blip.
+    public func engageEstop(patience: Duration = .seconds(10)) async throws {
         var estop = JBSetEstop()
         estop.engaged = true
         estop.reason = Self.estopReason
-        try await sync.call(Topics.controlEstop, estop)
+        let deadline = ContinuousClock.now + patience
+        while true {
+            do {
+                try await waitForConnection(until: deadline)
+                try await sync.call(Topics.controlEstop, estop)
+                return
+            } catch {
+                let isLinkError = error as? CallError == .notConnected || error as? CallError == .connectionLost
+                guard isLinkError, isReconnecting, ContinuousClock.now < deadline else { throw error }
+            }
+        }
+    }
+
+    private func waitForConnection(until deadline: ContinuousClock.Instant) async throws {
+        guard sync.state != .connected else { return }
+        guard isReconnecting else { throw CallError.notConnected }
+        try await withThrowingTaskGroup { group in
+            group.addTask { await self.connection() }
+            group.addTask {
+                try await Task.sleep(until: deadline)
+                throw CallError.notConnected
+            }
+            defer { group.cancelAll() }
+            try await group.next()
+        }
+    }
+
+    private func connection() async {
+        let sync = sync
+        for await connected in Observations({ sync.state == .connected }) where connected {
+            return
+        }
     }
 
     /// Clears the e-stop; the robot returns to MANUAL.
