@@ -33,6 +33,23 @@ message Frame {
 message Hello {
   Role role = 1;
   string client_name = 2;
+  // The hub's access token, when it is started with one; a hub without one
+  // ignores it. The hub refuses a missing or wrong token with
+  // CLOSE_CODE_TOKEN_REJECTED. It travels in clear text: it keeps out peers on
+  // the same network who do not hold it, not anyone who can capture traffic.
+  string token = 3;
+}
+
+// WebSocket close codes the hub refuses a connection with; the close reason
+// says why in words. Reconnecting with the same Hello or Serve gets the same
+// answer, so clients stop and tell the user instead of retrying.
+enum CloseCode {
+  CLOSE_CODE_UNSPECIFIED = 0;
+  // Hello carried no token, or a wrong one, for a hub that requires one.
+  CLOSE_CODE_TOKEN_REJECTED = 4001;
+  // Serve named a command topic another identity serves on a live connection,
+  // or a newer connection of the same identity took this one's place.
+  CLOSE_CODE_SERVE_CONFLICT = 4009;
 }
 
 // Hub's answer to Hello.
@@ -61,8 +78,12 @@ message Sender {
 }
 
 // Command topic names this client answers Calls for. Only the topic's owner
-// role may serve it; when several connections serve one topic, the newest
-// gets the calls. Resend after every reconnect, like Subscribe.
+// role may serve it, and only one identity (role and Hello.client_name) at a
+// time: while another identity serves one of the topics on a live connection,
+// the hub closes the newcomer with CLOSE_CODE_SERVE_CONFLICT. The same
+// identity serving again (a client that reconnected before the hub noticed
+// its old connection drop) takes over, and the hub closes the old connection
+// with that code. Resend after every reconnect, like Subscribe.
 message Serve {
   repeated string topics = 1;
 }

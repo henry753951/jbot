@@ -73,6 +73,52 @@ public nonisolated enum JBRole: SwiftProtobuf.Enum, Swift.CaseIterable {
 
 }
 
+/// WebSocket close codes the hub refuses a connection with; the close reason
+/// says why in words. Reconnecting with the same Hello or Serve gets the same
+/// answer, so clients stop and tell the user instead of retrying.
+public nonisolated enum JBCloseCode: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+
+  /// Hello carried no token, or a wrong one, for a hub that requires one.
+  case tokenRejected // = 4001
+
+  /// Serve named a command topic another identity serves on a live connection,
+  /// or a newer connection of the same identity took this one's place.
+  case serveConflict // = 4009
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 4001: self = .tokenRejected
+    case 4009: self = .serveConflict
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .tokenRejected: return 4001
+    case .serveConflict: return 4009
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [JBCloseCode] = [
+    .unspecified,
+    .tokenRejected,
+    .serveConflict,
+  ]
+
+}
+
 public nonisolated struct JBFrame: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -180,6 +226,12 @@ public nonisolated struct JBHello: Sendable {
 
   public var clientName: String = String()
 
+  /// The hub's access token, when it is started with one; a hub without one
+  /// ignores it. The hub refuses a missing or wrong token with
+  /// CLOSE_CODE_TOKEN_REJECTED. It travels in clear text: it keeps out peers on
+  /// the same network who do not hold it, not anyone who can capture traffic.
+  public var token: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -237,8 +289,12 @@ public nonisolated struct JBSender: Sendable {
 }
 
 /// Command topic names this client answers Calls for. Only the topic's owner
-/// role may serve it; when several connections serve one topic, the newest
-/// gets the calls. Resend after every reconnect, like Subscribe.
+/// role may serve it, and only one identity (role and Hello.client_name) at a
+/// time: while another identity serves one of the topics on a live connection,
+/// the hub closes the newcomer with CLOSE_CODE_SERVE_CONFLICT. The same
+/// identity serving again (a client that reconnected before the hub noticed
+/// its old connection drop) takes over, and the hub closes the old connection
+/// with that code. Resend after every reconnect, like Subscribe.
 public nonisolated struct JBServe: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -369,6 +425,10 @@ fileprivate nonisolated let _protobuf_package = "jbot.v1"
 
 nonisolated extension JBRole: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ROLE_UNSPECIFIED\0\u{1}ROLE_ROBOT\0\u{1}ROLE_PHONE\0\u{1}ROLE_DASHBOARD\0\u{1}ROLE_SERVICE\0")
+}
+
+nonisolated extension JBCloseCode: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0CLOSE_CODE_UNSPECIFIED\0\u{2}a>CLOSE_CODE_TOKEN_REJECTED\0\u{2}\u{8}CLOSE_CODE_SERVE_CONFLICT\0")
 }
 
 nonisolated extension JBFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
@@ -559,7 +619,7 @@ nonisolated extension JBFrame: SwiftProtobuf.Message, SwiftProtobuf._MessageImpl
 
 nonisolated extension JBHello: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Hello"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}role\0\u{3}client_name\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}role\0\u{3}client_name\0\u{1}token\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -569,6 +629,7 @@ nonisolated extension JBHello: SwiftProtobuf.Message, SwiftProtobuf._MessageImpl
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularEnumField(value: &self.role) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.clientName) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.token) }()
       default: break
       }
     }
@@ -581,12 +642,16 @@ nonisolated extension JBHello: SwiftProtobuf.Message, SwiftProtobuf._MessageImpl
     if !self.clientName.isEmpty {
       try visitor.visitSingularStringField(value: self.clientName, fieldNumber: 2)
     }
+    if !self.token.isEmpty {
+      try visitor.visitSingularStringField(value: self.token, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: JBHello, rhs: JBHello) -> Bool {
     if lhs.role != rhs.role {return false}
     if lhs.clientName != rhs.clientName {return false}
+    if lhs.token != rhs.token {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

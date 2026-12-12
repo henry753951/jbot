@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jbot/v1/sync.proto.
  */
 export const file_jbot_v1_sync: GenFile = /*@__PURE__*/
-  fileDesc("ChJqYm90L3YxL3N5bmMucHJvdG8SB2pib3QudjEi4AIKBUZyYW1lEh8KBWhlbGxvGAEgASgLMg4uamJvdC52MS5IZWxsb0gAEicKCXN1YnNjcmliZRgCIAEoCzISLmpib3QudjEuU3Vic2NyaWJlSAASIwoHcHVibGlzaBgDIAEoCzIQLmpib3QudjEuUHVibGlzaEgAEh0KBGNhbGwYBCABKAsyDS5qYm90LnYxLkNhbGxIABIfCgVyZXBseRgFIAEoCzIOLmpib3QudjEuUmVwbHlIABImCgl0aW1lX3N5bmMYBiABKAsyES5qYm90LnYxLlRpbWVTeW5jSAASIwoHd2VsY29tZRgHIAEoCzIQLmpib3QudjEuV2VsY29tZUgAEjIKD2F0dGFjaF9kYXRhZ3JhbRgIIAEoCzIXLmpib3QudjEuQXR0YWNoRGF0YWdyYW1IABIfCgVzZXJ2ZRgJIAEoCzIOLmpib3QudjEuU2VydmVIAEIGCgRib2R5IjkKBUhlbGxvEhsKBHJvbGUYASABKA4yDS5qYm90LnYxLlJvbGUSEwoLY2xpZW50X25hbWUYAiABKAkiMgoHV2VsY29tZRIVCg1zZXNzaW9uX3Rva2VuGAEgASgGEhAKCHVkcF9wb3J0GAIgASgNIicKDkF0dGFjaERhdGFncmFtEhUKDXNlc3Npb25fdG9rZW4YASABKAYiMwoGU2VuZGVyEhsKBHJvbGUYASABKA4yDS5qYm90LnYxLlJvbGUSDAoEbmFtZRgCIAEoCSIXCgVTZXJ2ZRIOCgZ0b3BpY3MYASADKAkiGwoJU3Vic2NyaWJlEg4KBnRvcGljcxgBIAMoCSJwCgdQdWJsaXNoEg0KBXRvcGljGAEgASgJEgsKA3NlcRgCIAEoBBIXCg9zZW50X2F0X3VuaXhfbnMYAyABKAYSDwoHcGF5bG9hZBgEIAEoDBIfCgZzZW5kZXIYBSABKAsyDy5qYm90LnYxLlNlbmRlciJYCgRDYWxsEg8KB2NhbGxfaWQYASABKA0SDQoFdG9waWMYAiABKAkSDwoHcGF5bG9hZBgDIAEoDBIfCgZzZW5kZXIYBCABKAsyDy5qYm90LnYxLlNlbmRlciIzCgVSZXBseRIPCgdjYWxsX2lkGAEgASgNEgoKAm9rGAIgASgIEg0KBWVycm9yGAMgASgJIk4KCFRpbWVTeW5jEhYKDmNsaWVudF9zZW50X25zGAEgASgGEhMKC2h1Yl91bml4X25zGAIgASgGEhUKDXJvdW5kX3RyaXBfdXMYAyABKA0qYgoEUm9sZRIUChBST0xFX1VOU1BFQ0lGSUVEEAASDgoKUk9MRV9ST0JPVBABEg4KClJPTEVfUEhPTkUQAhISCg5ST0xFX0RBU0hCT0FSRBADEhAKDFJPTEVfU0VSVklDRRAEQloKC2NvbS5qYm90LnYxQglTeW5jUHJvdG9QAaICA0pYWKoCB0pib3QuVjG6AgJKQsoCB0pib3RcVjHiAhNKYm90XFYxXEdQQk1ldGFkYXRh6gIISmJvdDo6VjFiBnByb3RvMw");
+  fileDesc("ChJqYm90L3YxL3N5bmMucHJvdG8SB2pib3QudjEi4AIKBUZyYW1lEh8KBWhlbGxvGAEgASgLMg4uamJvdC52MS5IZWxsb0gAEicKCXN1YnNjcmliZRgCIAEoCzISLmpib3QudjEuU3Vic2NyaWJlSAASIwoHcHVibGlzaBgDIAEoCzIQLmpib3QudjEuUHVibGlzaEgAEh0KBGNhbGwYBCABKAsyDS5qYm90LnYxLkNhbGxIABIfCgVyZXBseRgFIAEoCzIOLmpib3QudjEuUmVwbHlIABImCgl0aW1lX3N5bmMYBiABKAsyES5qYm90LnYxLlRpbWVTeW5jSAASIwoHd2VsY29tZRgHIAEoCzIQLmpib3QudjEuV2VsY29tZUgAEjIKD2F0dGFjaF9kYXRhZ3JhbRgIIAEoCzIXLmpib3QudjEuQXR0YWNoRGF0YWdyYW1IABIfCgVzZXJ2ZRgJIAEoCzIOLmpib3QudjEuU2VydmVIAEIGCgRib2R5IkgKBUhlbGxvEhsKBHJvbGUYASABKA4yDS5qYm90LnYxLlJvbGUSEwoLY2xpZW50X25hbWUYAiABKAkSDQoFdG9rZW4YAyABKAkiMgoHV2VsY29tZRIVCg1zZXNzaW9uX3Rva2VuGAEgASgGEhAKCHVkcF9wb3J0GAIgASgNIicKDkF0dGFjaERhdGFncmFtEhUKDXNlc3Npb25fdG9rZW4YASABKAYiMwoGU2VuZGVyEhsKBHJvbGUYASABKA4yDS5qYm90LnYxLlJvbGUSDAoEbmFtZRgCIAEoCSIXCgVTZXJ2ZRIOCgZ0b3BpY3MYASADKAkiGwoJU3Vic2NyaWJlEg4KBnRvcGljcxgBIAMoCSJwCgdQdWJsaXNoEg0KBXRvcGljGAEgASgJEgsKA3NlcRgCIAEoBBIXCg9zZW50X2F0X3VuaXhfbnMYAyABKAYSDwoHcGF5bG9hZBgEIAEoDBIfCgZzZW5kZXIYBSABKAsyDy5qYm90LnYxLlNlbmRlciJYCgRDYWxsEg8KB2NhbGxfaWQYASABKA0SDQoFdG9waWMYAiABKAkSDwoHcGF5bG9hZBgDIAEoDBIfCgZzZW5kZXIYBCABKAsyDy5qYm90LnYxLlNlbmRlciIzCgVSZXBseRIPCgdjYWxsX2lkGAEgASgNEgoKAm9rGAIgASgIEg0KBWVycm9yGAMgASgJIk4KCFRpbWVTeW5jEhYKDmNsaWVudF9zZW50X25zGAEgASgGEhMKC2h1Yl91bml4X25zGAIgASgGEhUKDXJvdW5kX3RyaXBfdXMYAyABKA0qYgoEUm9sZRIUChBST0xFX1VOU1BFQ0lGSUVEEAASDgoKUk9MRV9ST0JPVBABEg4KClJPTEVfUEhPTkUQAhISCg5ST0xFX0RBU0hCT0FSRBADEhAKDFJPTEVfU0VSVklDRRAEKmcKCUNsb3NlQ29kZRIaChZDTE9TRV9DT0RFX1VOU1BFQ0lGSUVEEAASHgoZQ0xPU0VfQ09ERV9UT0tFTl9SRUpFQ1RFRBChHxIeChlDTE9TRV9DT0RFX1NFUlZFX0NPTkZMSUNUEKkfQloKC2NvbS5qYm90LnYxQglTeW5jUHJvdG9QAaICA0pYWKoCB0pib3QuVjG6AgJKQsoCB0pib3RcVjHiAhNKYm90XFYxXEdQQk1ldGFkYXRh6gIISmJvdDo6VjFiBnByb3RvMw");
 
 /**
  * @generated from message jbot.v1.Frame
@@ -98,6 +98,16 @@ export type Hello = Message<"jbot.v1.Hello"> & {
    * @generated from field: string client_name = 2;
    */
   clientName: string;
+
+  /**
+   * The hub's access token, when it is started with one; a hub without one
+   * ignores it. The hub refuses a missing or wrong token with
+   * CLOSE_CODE_TOKEN_REJECTED. It travels in clear text: it keeps out peers on
+   * the same network who do not hold it, not anyone who can capture traffic.
+   *
+   * @generated from field: string token = 3;
+   */
+  token: string;
 };
 
 /**
@@ -186,8 +196,12 @@ export const SenderSchema: GenMessage<Sender> = /*@__PURE__*/
 
 /**
  * Command topic names this client answers Calls for. Only the topic's owner
- * role may serve it; when several connections serve one topic, the newest
- * gets the calls. Resend after every reconnect, like Subscribe.
+ * role may serve it, and only one identity (role and Hello.client_name) at a
+ * time: while another identity serves one of the topics on a live connection,
+ * the hub closes the newcomer with CLOSE_CODE_SERVE_CONFLICT. The same
+ * identity serving again (a client that reconnected before the hub noticed
+ * its old connection drop) takes over, and the hub closes the old connection
+ * with that code. Resend after every reconnect, like Subscribe.
  *
  * @generated from message jbot.v1.Serve
  */
@@ -402,4 +416,39 @@ export enum Role {
  */
 export const RoleSchema: GenEnum<Role> = /*@__PURE__*/
   enumDesc(file_jbot_v1_sync, 0);
+
+/**
+ * WebSocket close codes the hub refuses a connection with; the close reason
+ * says why in words. Reconnecting with the same Hello or Serve gets the same
+ * answer, so clients stop and tell the user instead of retrying.
+ *
+ * @generated from enum jbot.v1.CloseCode
+ */
+export enum CloseCode {
+  /**
+   * @generated from enum value: CLOSE_CODE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Hello carried no token, or a wrong one, for a hub that requires one.
+   *
+   * @generated from enum value: CLOSE_CODE_TOKEN_REJECTED = 4001;
+   */
+  TOKEN_REJECTED = 4001,
+
+  /**
+   * Serve named a command topic another identity serves on a live connection,
+   * or a newer connection of the same identity took this one's place.
+   *
+   * @generated from enum value: CLOSE_CODE_SERVE_CONFLICT = 4009;
+   */
+  SERVE_CONFLICT = 4009,
+}
+
+/**
+ * Describes the enum jbot.v1.CloseCode.
+ */
+export const CloseCodeSchema: GenEnum<CloseCode> = /*@__PURE__*/
+  enumDesc(file_jbot_v1_sync, 1);
 

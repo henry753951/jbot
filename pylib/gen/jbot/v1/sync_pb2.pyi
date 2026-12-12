@@ -14,11 +14,20 @@ class Role(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ROLE_PHONE: _ClassVar[Role]
     ROLE_DASHBOARD: _ClassVar[Role]
     ROLE_SERVICE: _ClassVar[Role]
+
+class CloseCode(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    CLOSE_CODE_UNSPECIFIED: _ClassVar[CloseCode]
+    CLOSE_CODE_TOKEN_REJECTED: _ClassVar[CloseCode]
+    CLOSE_CODE_SERVE_CONFLICT: _ClassVar[CloseCode]
 ROLE_UNSPECIFIED: Role
 ROLE_ROBOT: Role
 ROLE_PHONE: Role
 ROLE_DASHBOARD: Role
 ROLE_SERVICE: Role
+CLOSE_CODE_UNSPECIFIED: CloseCode
+CLOSE_CODE_TOKEN_REJECTED: CloseCode
+CLOSE_CODE_SERVE_CONFLICT: CloseCode
 
 class Frame(_message.Message):
     __slots__ = ("hello", "subscribe", "publish", "call", "reply", "time_sync", "welcome", "attach_datagram", "serve")
@@ -43,12 +52,14 @@ class Frame(_message.Message):
     def __init__(self, hello: _Optional[_Union[Hello, _Mapping]] = ..., subscribe: _Optional[_Union[Subscribe, _Mapping]] = ..., publish: _Optional[_Union[Publish, _Mapping]] = ..., call: _Optional[_Union[Call, _Mapping]] = ..., reply: _Optional[_Union[Reply, _Mapping]] = ..., time_sync: _Optional[_Union[TimeSync, _Mapping]] = ..., welcome: _Optional[_Union[Welcome, _Mapping]] = ..., attach_datagram: _Optional[_Union[AttachDatagram, _Mapping]] = ..., serve: _Optional[_Union[Serve, _Mapping]] = ...) -> None: ...
 
 class Hello(_message.Message):
-    __slots__ = ("role", "client_name")
+    __slots__ = ("role", "client_name", "token")
     ROLE_FIELD_NUMBER: _ClassVar[int]
     CLIENT_NAME_FIELD_NUMBER: _ClassVar[int]
+    TOKEN_FIELD_NUMBER: _ClassVar[int]
     role: Role
     client_name: str
-    def __init__(self, role: _Optional[_Union[Role, str]] = ..., client_name: _Optional[str] = ...) -> None: ...
+    token: str
+    def __init__(self, role: _Optional[_Union[Role, str]] = ..., client_name: _Optional[str] = ..., token: _Optional[str] = ...) -> None: ...
 
 class Welcome(_message.Message):
     __slots__ = ("session_token", "udp_port")
