@@ -17,6 +17,8 @@ from websockets.exceptions import ConnectionClosed, InvalidHandshake
 from jbot import topics
 from jbot.topics import Kind, Owner, Topic
 from jbot.v1.sync_pb2 import (
+    CLOSE_CODE_SERVE_CONFLICT,
+    CLOSE_CODE_TOKEN_REJECTED,
     ROLE_DASHBOARD,
     ROLE_PHONE,
     ROLE_ROBOT,
@@ -52,6 +54,7 @@ _ATTACH_PERIOD_S: Final = 1.0
 _TIME_SYNCS_PER_ATTACH: Final = 5
 # The hub's WebSocket server (uvicorn) refuses larger messages too.
 _MAX_MESSAGE_BYTES: Final = 16 * 2**20
+_REFUSALS: Final = (CLOSE_CODE_TOKEN_REJECTED, CLOSE_CODE_SERVE_CONFLICT)
 _OWNERS: Final = {
     ROLE_ROBOT: Owner.ROBOT,
     ROLE_PHONE: Owner.PHONE,
@@ -72,6 +75,20 @@ class CallError(Exception):
 
 class HubDisconnectedError(ConnectionError):
     """The connection to the hub ended before the operation completed."""
+
+
+class HubRefusedError(Exception):
+    """The hub closed the connection for good: it rejected the access token, or another client
+    already serves this one's command topics. Reconnecting would get the same answer.
+
+    `code` is the `jbot.v1.CloseCode`, `reason` the hub's words.
+    """
+
+    def __init__(self, url: str, code: int, reason: str) -> None:
+        hint = "; pass --token or set JBOT_HUB_TOKEN" if code == CLOSE_CODE_TOKEN_REJECTED else ""
+        super().__init__(f"the hub at {url} refused this client: {reason}{hint}")
+        self.code = code
+        self.reason = reason
 
 
 class HubProtocolError(Exception):
@@ -100,16 +117,20 @@ class HubClient:
     is dropped, and a subscriber only ever holds the newest unread one. State publishes and
     command calls wait for a connection and arrive in order.
 
-    An unexpected failure of the background connection cancels the task that entered the
-    context; leaving the context then raises it.
+    An unexpected failure of the background connection, or the hub refusing this client
+    (HubRefusedError), cancels the task that entered the context; leaving the context then
+    raises it. `token` is the hub's access token, presented in every Hello.
     """
 
-    def __init__(self, url: str, role: Role, name: str, *, udp: bool = True) -> None:
+    def __init__(
+        self, url: str, role: Role, name: str, *, token: str = "", udp: bool = True
+    ) -> None:
         if urlsplit(url).scheme not in ("ws", "wss"):
             raise ValueError(f"hub URL must be ws:// or wss://, not {url!r}")
         self._url = url
         self._role = role
         self._name = name
+        self._token = token
         self._identity = Sender(role=role, name=name)
         self._udp = udp
         self.clock = HubClock()
@@ -314,6 +335,10 @@ class HubClient:
                     connection = await self._open(websocket)
                     await self._serve(connection)
             except (OSError, TimeoutError, ConnectionClosed, InvalidHandshake) as error:
+                if isinstance(error, ConnectionClosed) and (
+                    (close := error.rcvd) is not None and close.code in _REFUSALS
+                ):
+                    raise HubRefusedError(self._url, close.code, close.reason) from None
                 log.warning("hub at %s unavailable: %s", self._url, error or type(error).__name__)
             if connection is not None:
                 delay_s = _RECONNECT_MIN_S
@@ -326,7 +351,7 @@ class HubClient:
         The hub answers frames in order, so once the TimeSync reply is in, every retained
         value it replays for the subscriptions has been received.
         """
-        hello = Hello(role=self._role, client_name=self._name)
+        hello = Hello(role=self._role, client_name=self._name, token=self._token)
         await websocket.send(Frame(hello=hello).SerializeToString())
         async with asyncio.timeout(_HANDSHAKE_TIMEOUT_S):
             first = _decode_frame(await websocket.recv(decode=False))

@@ -5,7 +5,15 @@ from typing import Self
 from websockets.asyncio.server import Server, ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
-from jbot.v1.sync_pb2 import Call, Frame, Publish, Reply, Sender, Welcome
+from jbot.v1.sync_pb2 import (
+    CLOSE_CODE_TOKEN_REJECTED,
+    Call,
+    Frame,
+    Publish,
+    Reply,
+    Sender,
+    Welcome,
+)
 
 SESSION_TOKEN = 77
 
@@ -14,7 +22,7 @@ class FakeHub:
     """A scripted stand-in for the hub: answers Hello, TimeSync, Subscribe and Call the way the
     real one does and records every frame clients send, by WebSocket and by datagram."""
 
-    def __init__(self, *, udp: bool = False, clock_offset_ns: int = 0) -> None:
+    def __init__(self, *, udp: bool = False, clock_offset_ns: int = 0, token: str = "") -> None:
         self.received: list[Frame] = []
         self.datagrams: list[Frame] = []
         self._datagram_arrived = asyncio.Event()
@@ -24,6 +32,8 @@ class FakeHub:
         """Command topic -> error the hub replies with; other calls succeed."""
         self.answer_calls = True
         self._udp = udp
+        self._token = token
+        """Like the real hub's: a Hello without it is refused, unless it is empty."""
         self._clock_offset_ns = clock_offset_ns
         self._server: Server | None = None
         self._datagram_transport: asyncio.DatagramTransport | None = None
@@ -109,6 +119,9 @@ class FakeHub:
                 frame = Frame.FromString(data)
                 self.received.append(frame)
                 self._frame_arrived.set()
+                if frame.HasField("hello") and frame.hello.token != self._token != "":
+                    await connection.close(CLOSE_CODE_TOKEN_REJECTED, "access token rejected")
+                    return
                 for reply in self._answer(frame):
                     await connection.send(reply.SerializeToString())
         except ConnectionClosed:

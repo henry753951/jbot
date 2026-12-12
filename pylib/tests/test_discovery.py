@@ -3,12 +3,13 @@
 import asyncio
 import socket
 import uuid
-from collections.abc import AsyncGenerator, Generator
+from collections.abc import AsyncGenerator, Generator, Iterable
 
 import pytest
 from zeroconf import IPVersion
 from zeroconf.asyncio import AsyncServiceInfo, AsyncZeroconf
 
+from jbot.v1.sync_pb2 import ROLE_ROBOT
 from jbot_client import (
     AUTO,
     SERVICE_TYPE,
@@ -17,6 +18,7 @@ from jbot_client import (
     browse_hubs,
     resolve_hub,
 )
+from tests.fake_hub import FakeHub
 
 TIMEOUT_S = 10
 
@@ -40,7 +42,7 @@ async def advertised(listener: socket.socket) -> AsyncGenerator[str]:
         SERVICE_TYPE,
         f"{name}.{SERVICE_TYPE}",
         port=listener.getsockname()[1],
-        properties={"path": "/sync", "udp": "0"},
+        properties={"path": "/sync", "udp": "0", "auth": "token"},
         addresses=[socket.inet_aton(UNREACHABLE), socket.inet_aton("127.0.0.1")],
         server=f"{uuid.uuid4().hex[:8]}.local.",
     )
@@ -58,19 +60,79 @@ async def test_an_advertised_hub_is_found_at_an_address_that_answers(
         hub = await anext(hub async for hub in browse_hubs() if hub.name == advertised)
 
     port = listener.getsockname()[1]
-    assert hub == AdvertisedHub(advertised, f"ws://127.0.0.1:{port}/sync")
+    assert hub == AdvertisedHub(advertised, f"ws://127.0.0.1:{port}/sync", token_required=True)
 
 
 async def test_an_explicit_url_is_used_as_given() -> None:
-    assert await resolve_hub("ws://robot.local:8765/sync") == "ws://robot.local:8765/sync"
+    url = "ws://robot.local:8765/sync"
+    assert await resolve_hub(url, ROLE_ROBOT, "jetbot", token="s3cret") == url
+
+
+def network(monkeypatch: pytest.MonkeyPatch, hubs: Iterable[AdvertisedHub]) -> None:
+    """Make discovery find exactly `hubs`, in order, then nothing more."""
+
+    async def browse() -> AsyncGenerator[AdvertisedHub]:
+        for hub in hubs:
+            yield hub
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr("jbot_client.discovery.browse_hubs", browse)
 
 
 async def test_auto_without_a_hub_fails_with_a_hint(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def nothing() -> AsyncGenerator[None]:
-        await asyncio.Event().wait()
-        yield
-
-    monkeypatch.setattr("jbot_client.discovery.browse_hubs", nothing)
+    network(monkeypatch, [])
 
     with pytest.raises(HubNotFoundError, match="pass --hub ws://"):
-        await resolve_hub(AUTO, timeout_s=0.05)
+        await resolve_hub(AUTO, ROLE_ROBOT, "jetbot", timeout_s=0.05)
+
+
+async def test_auto_with_a_token_joins_only_a_hub_that_accepts_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with FakeHub(token="theirs") as theirs, FakeHub(token="ours") as ours:
+        network(
+            monkeypatch,
+            [
+                AdvertisedHub("open", "ws://127.0.0.1:9/sync"),
+                AdvertisedHub("theirs", theirs.url, token_required=True),
+                AdvertisedHub("ours", ours.url, token_required=True),
+            ],
+        )
+
+        url = await resolve_hub(AUTO, ROLE_ROBOT, "jetbot", token="ours", timeout_s=TIMEOUT_S)
+
+    assert url == ours.url
+    assert [frame.hello.client_name for frame in ours.frames("hello")] == ["jetbot"]
+
+
+async def test_auto_without_a_token_joins_only_a_hub_that_needs_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    network(
+        monkeypatch,
+        [
+            AdvertisedHub("guarded", "ws://127.0.0.1:9/sync", token_required=True),
+            AdvertisedHub("open", "ws://127.0.0.1:10/sync"),
+        ],
+    )
+
+    assert await resolve_hub(AUTO, ROLE_ROBOT, "jetbot") == "ws://127.0.0.1:10/sync"
+
+
+async def test_auto_says_why_it_joined_none_of_the_hubs_it_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with FakeHub(token="theirs") as theirs:
+        network(
+            monkeypatch,
+            [
+                AdvertisedHub("open", "ws://127.0.0.1:9/sync"),
+                AdvertisedHub("theirs", theirs.url, token_required=True),
+            ],
+        )
+
+        with pytest.raises(HubNotFoundError) as raised:
+            await resolve_hub(AUTO, ROLE_ROBOT, "jetbot", token="ours", timeout_s=1)
+
+    assert "'open' requires no access token, but this client has one" in str(raised.value)
+    assert "'theirs' rejects this access token" in str(raised.value)

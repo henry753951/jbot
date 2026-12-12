@@ -1,5 +1,6 @@
 """Async client of the JBot sync hub, typed by the generated topic registry in `jbot.topics`."""
 
+from jbot_client.arguments import add_hub_arguments
 from jbot_client.client import (
     MAX_DATAGRAM_BYTES,
     CallError,
@@ -8,6 +9,7 @@ from jbot_client.client import (
     HubClient,
     HubDisconnectedError,
     HubProtocolError,
+    HubRefusedError,
     Subscription,
 )
 from jbot_client.clock import HubClock
@@ -34,7 +36,9 @@ __all__ = [
     "HubDisconnectedError",
     "HubNotFoundError",
     "HubProtocolError",
+    "HubRefusedError",
     "Subscription",
+    "add_hub_arguments",
     "browse_hubs",
     "discover_hub",
     "resolve_hub",

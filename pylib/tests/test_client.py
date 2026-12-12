@@ -14,13 +14,22 @@ from jbot.v1.perception_pb2 import (
     PerceptionConfig,
 )
 from jbot.v1.spatial_pb2 import PhonePose
-from jbot.v1.sync_pb2 import ROLE_DASHBOARD, ROLE_PHONE, ROLE_ROBOT, ROLE_SERVICE, Reply, Sender
+from jbot.v1.sync_pb2 import (
+    CLOSE_CODE_TOKEN_REJECTED,
+    ROLE_DASHBOARD,
+    ROLE_PHONE,
+    ROLE_ROBOT,
+    ROLE_SERVICE,
+    Reply,
+    Sender,
+)
 from jbot_client import (
     MAX_DATAGRAM_BYTES,
     CallError,
     Delivery,
     HubClient,
     HubDisconnectedError,
+    HubRefusedError,
 )
 from tests.fake_hub import SESSION_TOKEN, FakeHub
 
@@ -311,3 +320,31 @@ async def test_time_syncs_report_the_best_round_trip_so_far(
     assert first.round_trip_us == 0
     assert later
     assert 0 < later[-1].round_trip_us < 1_000_000
+
+
+async def test_every_hello_carries_the_token() -> None:
+    async with (
+        FakeHub(token="s3cret") as hub,
+        HubClient(hub.url, ROLE_PHONE, "phone", token="s3cret") as client,
+    ):
+        async with asyncio.timeout(TIMEOUT_S):
+            await client.wait_connected()
+            await hub.stop()
+            await client.wait_disconnected()
+            await hub.start()
+            await client.wait_connected()
+
+    assert [frame.hello.token for frame in hub.frames("hello")] == ["s3cret", "s3cret"]
+
+
+async def test_a_rejected_token_ends_the_client_instead_of_retrying() -> None:
+    async with FakeHub(token="s3cret") as hub:
+        with pytest.raises(HubRefusedError, match="access token rejected; pass --token") as raised:
+            async with (
+                asyncio.timeout(TIMEOUT_S),
+                HubClient(hub.url, ROLE_PHONE, "phone", token="guess"),
+            ):
+                await asyncio.Event().wait()
+
+    assert raised.value.code == CLOSE_CODE_TOKEN_REJECTED
+    assert len(hub.frames("hello")) == 1
