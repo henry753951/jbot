@@ -71,10 +71,12 @@ struct SpatialNotices: View {
     @State private var isRelocalizationSlow = false
     @Environment(\.openURL) private var openURL
 
-    private static let slowRelocalization: TimeInterval = 20
+    private static let slowRelocalization: TimeInterval = 12
 
     var body: some View {
-        notice
+        // The stack exists even with no notice showing; modifiers on empty
+        // content never run, and the timer has to.
+        VStack(spacing: 0) { notice }
             .frame(maxWidth: 380)
             .task(id: spatial.relocalizingSince) {
                 isRelocalizationSlow = false

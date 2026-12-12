@@ -28,6 +28,13 @@ final class HomeModel: RoomMapSource {
 
     func followPoses() async {
         for await pose in spatial.poseSource.poses() {
+            guard pose.tracking != .relocalizing else {
+                // Until the map is found the pose is in a throwaway frame, so
+                // drawing it on the map would show a position that is not real.
+                self.pose = nil
+                trail.removeAll()
+                continue
+            }
             self.pose = pose
             let point = SIMD2(pose.position.x, pose.position.z)
             if let last = trail.last, simd_distance(last, point) < trailSpacing { continue }
