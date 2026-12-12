@@ -25,7 +25,7 @@ from jbot_client import CallError, HubClient
 from jbot_robot.drive import DEFAULT_PARAMS
 from jbot_robot.hardware import SimulatedMotors
 
-from .conftest import HubServer, robot_agent
+from .conftest import HubServer, StubbornMotors, robot_agent
 
 TIMEOUT_S = 10
 # Long enough for a dropped command to have reached the motors if it were applied.
@@ -78,9 +78,11 @@ class Rig:
 
 @asynccontextmanager
 async def rig_on(
-    server: HubServer, initial_mode: ControlMode = CONTROL_MODE_MANUAL
+    server: HubServer,
+    initial_mode: ControlMode = CONTROL_MODE_MANUAL,
+    motors: SimulatedMotors | None = None,
 ) -> AsyncIterator[Rig]:
-    motors = SimulatedMotors()
+    motors = motors or SimulatedMotors()
     async with AsyncExitStack() as stack:
         await stack.enter_async_context(robot_agent(server.url, motors))
         dashboard, phone, planner = [
@@ -165,6 +167,25 @@ async def test_the_estop_latches_until_the_dashboard_or_phone_clears_it(rig: Rig
 
     await rig.state(CONTROL_MODE_MANUAL)
     await rig.drives(rig.dashboard, 0.3)
+
+
+async def test_the_estop_engages_and_stops_the_motors_when_a_stop_fails_at_first(
+    hub_server: HubServer,
+) -> None:
+    motors = StubbornMotors(refusals=0)
+    async with rig_on(hub_server, motors=motors) as rig:
+        await rig.drives(rig.dashboard, 0.3)
+        motors.refusals = 2
+
+        with pytest.raises(CallError, match="failed to handle"):
+            await rig.dashboard.call(topics.CONTROL_ESTOP, SetEstop(engaged=True))
+
+        await rig.state(CONTROL_MODE_ESTOPPED)
+        await asyncio.sleep(SETTLE_S)
+        assert (motors.left, motors.right) == (0.0, 0.0)
+        assert await rig.is_ignored(rig.dashboard, 0.3)
+        await rig.dashboard.call(topics.CONTROL_ESTOP, SetEstop(engaged=False))
+        await rig.drives(rig.dashboard, 0.3)
 
 
 async def test_the_estop_outlives_a_restart_of_the_agent(hub_server: HubServer) -> None:

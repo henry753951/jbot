@@ -94,8 +94,8 @@ class Control:
             raise CallError("The e-stop is engaged; clear it first")
         if self.mode == CONTROL_MODE_CALIBRATION:
             raise CallError("A calibration is already running")
-        self._change(ControlState(mode=CONTROL_MODE_CALIBRATION))
         try:
+            self._change(ControlState(mode=CONTROL_MODE_CALIBRATION))
             with self._drive.exclusive() as apply:
                 yield apply
         finally:
@@ -131,13 +131,16 @@ class Control:
     async def _on_estop(self, request: SetEstop, caller: Sender) -> None:
         if request.engaged:
             if self.mode != CONTROL_MODE_ESTOPPED:
-                self._drive.engage_estop()
                 log.warning("e-stop engaged by %s: %s", caller.name, request.reason)
-                self._change(
-                    ControlState(
-                        mode=CONTROL_MODE_ESTOPPED, estopped_by=caller, estop_reason=request.reason
-                    )
+                state = ControlState(
+                    mode=CONTROL_MODE_ESTOPPED, estopped_by=caller, estop_reason=request.reason
                 )
+                # The latch holds even when the motors refuse the stop (the drive keeps
+                # retrying it), so the mode must say ESTOPPED too or nobody could clear it.
+                try:
+                    self._drive.engage_estop()
+                finally:
+                    self._change(state)
             return
         if self.mode != CONTROL_MODE_ESTOPPED:
             return
@@ -148,9 +151,10 @@ class Control:
         self._change(ControlState(mode=CONTROL_MODE_MANUAL))
 
     def _change(self, state: ControlState) -> None:
-        self._drive.stop()
+        # The new mode takes effect before the stop, which may raise.
         self._warned.clear()
         self._state.put(state)
+        self._drive.stop()
 
     async def _follow_commands(self) -> None:
         async for delivery in self._hub.deliveries(topics.DRIVE_COMMAND):

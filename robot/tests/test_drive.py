@@ -4,6 +4,7 @@ import pytest
 
 from jbot.v1.drive_pb2 import DriveCommand, DriveParams, DriveState, Twist, WheelDuty
 from jbot_robot.drive import (
+    MAX_COMMAND_TIMEOUT_MS,
     DriveController,
     EstopEngagedError,
     limit_duty,
@@ -11,6 +12,8 @@ from jbot_robot.drive import (
     wheel_speed,
 )
 from jbot_robot.hardware import SimulatedMotors
+
+from .conftest import StubbornMotors
 
 PARAMS = DriveParams(
     left_mps_per_duty=0.5,
@@ -131,13 +134,30 @@ async def test_a_commanded_stop_is_not_reported_as_a_timeout() -> None:
     assert not any(state.timed_out for state in states)
 
 
-async def test_invalid_params_are_ignored() -> None:
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"max_duty": 2.0},
+        {"command_timeout_ms": 0},
+        {"command_timeout_ms": MAX_COMMAND_TIMEOUT_MS + 1},
+        {"track_width_m": float("nan")},
+        {"left_mps_per_duty": float("inf")},
+    ],
+    ids=str,
+)
+async def test_invalid_params_are_ignored(change: dict[str, float]) -> None:
     drive, motors, _ = controlled()
+    invalid = DriveParams()
+    invalid.CopyFrom(PARAMS)
+    for field, value in change.items():
+        setattr(invalid, field, value)
 
-    drive.follow_params(DriveParams(max_duty=2.0))
-    drive.command(DriveCommand(wheel_duty=WheelDuty(left=1.0, right=1.0)))
+    drive.follow_params(invalid)
+    drive.command(DriveCommand(twist=Twist(linear_mps=0.5)))
 
     assert (motors.left, motors.right) == pytest.approx((0.5, 0.5))
+    await asyncio.sleep(0.15)
+    assert (motors.left, motors.right) == (0.0, 0.0)
 
 
 async def test_exclusive_control_ignores_drive_commands_and_stops_on_exit() -> None:
@@ -200,4 +220,31 @@ async def test_motors_stop_before_a_motor_error_propagates() -> None:
     with pytest.raises(OSError, match="Remote I/O"):
         drive.command(DriveCommand(wheel_duty=WheelDuty(left=0.3, right=0.3)))
 
+    assert (motors.left, motors.right) == (0.0, 0.0)
+
+
+async def test_a_timeout_stop_the_motors_refuse_is_retried_until_it_gets_through() -> None:
+    drive, motors, states = controlled(StubbornMotors(refusals=3))
+
+    drive.command(DriveCommand(wheel_duty=WheelDuty(left=0.3, right=0.3)))
+    await asyncio.sleep(0.12)
+    assert (motors.left, motors.right) == pytest.approx((0.3, 0.3))
+
+    await asyncio.sleep(0.3)
+    assert (motors.left, motors.right) == (0.0, 0.0)
+    assert states[-1] == DriveState(applied=WheelDuty(), timed_out=True)
+
+
+async def test_the_estop_latches_and_keeps_stopping_when_the_motors_refuse() -> None:
+    motors = StubbornMotors(refusals=0)
+    drive, _, _ = controlled(motors)
+    drive.command(DriveCommand(wheel_duty=WheelDuty(left=0.3, right=0.3)))
+    motors.refusals = 2
+
+    with pytest.raises(OSError, match="Remote I/O"):
+        drive.engage_estop()
+    drive.command(DriveCommand(wheel_duty=WheelDuty(left=0.4, right=0.4)))
+    assert (motors.left, motors.right) == pytest.approx((0.3, 0.3))
+
+    await asyncio.sleep(0.3)
     assert (motors.left, motors.right) == (0.0, 0.0)

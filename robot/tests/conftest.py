@@ -113,6 +113,20 @@ async def hub_url(hub_server: HubServer) -> str:
     return hub_server.url
 
 
+class StubbornMotors(SimulatedMotors):
+    """Motors whose first `refusals` stops fail as an I2C error does, leaving them running."""
+
+    def __init__(self, refusals: int) -> None:
+        super().__init__()
+        self.refusals = refusals
+
+    def stop(self) -> None:
+        if self.refusals:
+            self.refusals -= 1
+            raise OSError(121, "Remote I/O error")
+        super().stop()
+
+
 @asynccontextmanager
 async def robot_agent(url: str, motors: SimulatedMotors) -> AsyncIterator[HubClient]:
     """The robot agent as `jbot-robot --sim` runs it, connected to the hub at `url`."""

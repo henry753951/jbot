@@ -14,6 +14,11 @@ ExecStart=/home/%i/jbot/robot/.venv/bin/jbot-robot --hub ${JBOT_HUB}
 # SIGTERM stops the motors before the agent exits.
 KillSignal=SIGTERM
 TimeoutStopSec=5
+# The PCA9685 keeps its last PWM when the agent dies without stopping the motors (a crash, an
+# I2C error on the way out, SIGKILL). After every exit, set all its outputs fully off
+# (ALL_LED_OFF_H = 0x10) on the default bus and address; match them to any --i2c-bus or
+# --motor-address above. Needs i2c-tools, as `i2cdetect` in the deploy steps does.
+ExecStopPost=-/usr/sbin/i2cset -y 1 0x60 0xfd 0x10
 Restart=always
 RestartSec=2
 

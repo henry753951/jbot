@@ -113,7 +113,8 @@ Not yet verified on a JetBot; treat these steps as the plan.
    wrong way use `--invert-left`/`--invert-right`; `--left-motor`,
    `--right-motor`, `--i2c-bus` and `--motor-address` cover other wiring.
 5. Run it as a service (`deploy/jbot-robot@.service`, restarts always, finds
-   the hub over mDNS):
+   the hub over mDNS; after any exit, crash included, it switches every
+   motor board output off with `i2cset`):
 
    ```bash
    sudo cp ~/jbot/robot/deploy/*.service /etc/systemd/system/
@@ -121,6 +122,11 @@ Not yet verified on a JetBot; treat these steps as the plan.
    sudo systemctl enable --now jbot-robot@$USER
    journalctl -u jbot-robot@$USER -f
    ```
+
+   `--hub auto` takes the first hub it finds. On a network shared with other
+   teams, pin yours (`Environment=JBOT_HUB=ws://HOST:8765/sync`, as for
+   standalone below) or the robot may join, and be driven from, someone
+   else's hub.
 
 **Standalone** (no server): also run the hub on the robot and point the agent at
 it directly, so it works without Wi-Fi or mDNS:
