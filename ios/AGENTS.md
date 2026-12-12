@@ -9,7 +9,7 @@ everything else is a module in the local package `Packages/JBotKit`.
 | Module            | What                                                                 |
 | ----------------- | -------------------------------------------------------------------- |
 | `JBotContracts`   | Generated protobuf messages (`JB*`) and `Topics`. Never edit.        |
-| `JBotSync`        | Hub client: publish/subscribe, `call` for commands, reconnect, hub clock, UDP stream channel with WebSocket fallback; Bonjour hub discovery and the hub choice; robot control state, presence and control commands. |
+| `JBotSync`        | Hub client: publish/subscribe, `call` for commands, reconnect, hub clock, UDP stream channel with WebSocket fallback; Bonjour hub discovery and the hub choice; hub access tokens in the Keychain; robot control state, presence and control commands. |
 | `JBotSpatial`     | Owner of the back camera: ARKit session, camera mode on AVCapture (tracking paused), camera settings and capabilities, RoomPlan scan, saved room maps, relocalization, camera feed, latest-only camera frames, hardware frame scaling, lens smudge check; simulated session and camera for the simulator. |
 | `JBotPerception`  | Object detection on camera frames behind one `Detector` protocol: Core ML YOLO26 on the phone, or frames published on `camera/frame` for the inference service; follows `perception/config`, publishes on-device results. |
 | `JBotDesign`      | Tokens and Liquid Glass primitives. The only place glass APIs appear. |
@@ -50,11 +50,13 @@ through closures and bindings (see `App/JBotApp.swift`).
 | Hub address, saved across launches     | `HubEndpoint`, `.saved()` / `.save()` in `JBotSync/HubEndpoint.swift` |
 | Find hubs on the local network         | `HubDiscovery`: `BonjourHubDiscovery` on device, `SimulatedHubDiscovery` in tests and previews (`JBotSync/`) |
 | Which hub to connect to, link status   | `HubConnector` (`choose(_:)`, `status`, `browse`) in `JBotSync/HubConnector.swift`; owns `sync.connect` |
+| Hub access token: current hub, set it  | `HubConnector.hubKey`, `hasToken`, `setToken(_:)`; `status` is `.tokenRequired` / `.tokenRejected` when the hub refuses |
+| Store access tokens per hub            | `HubTokenStore`: `KeychainHubTokenStore` in the app, `InMemoryHubTokenStore` in tests and previews (`JBotSync/HubTokenStore.swift`) |
 | Robot mode, e-stop, who is online      | `RobotControl` (`summary`, `engageEstop()`, `setAutonomous(pilot:)`) and `ControlSummary` / `PresenceSummary` in `JBotSync/RobotControl.swift` |
 | Edit a synced state message in a form  | `SyncedStateSection` and `NumberRow` in `FeatureSettings/SyncedStateSection.swift` |
 | Grouped rows in the control centre     | `PanelSection`, `RowGroup`, `PanelRow`, `ActionRow` in `FeatureSidebar/ControlCentrePanel.swift` |
 | Peer display name, round-trip label    | `PeerName`, `RoundTrip` in `FeatureSidebar/ControlRows.swift` |
-| Fake hub in tests                      | `InMemoryTransport`, `InMemoryDatagramTransport`, `HubPeer` (`nextFrame`, `nextTimeSync`) in `Tests/JBotSyncTests/` |
+| Fake hub in tests                      | `InMemoryTransport`, `InMemoryDatagramTransport`, `HubPeer` (`nextFrame`, `nextTimeSync`, `rejectToken`) in `Tests/JBotSyncTests/` |
 | Device pose and tracking state         | `PoseSource` / `DevicePose` in `JBotSpatial/`             |
 | Pose in the simulator or without a map | `SimulatedPoseSource` in `JBotSpatial/SimulatedPoseSource.swift` |
 | Session state, tracking, active map, scanning | `SpatialSession` (`JBotSpatial/SpatialSession.swift`); `ARKitSpatialSession` on device, `SimulatedSpatialSession` in the simulator (picked in `App/JBotApp.swift`) |
@@ -143,6 +145,17 @@ Paths are under `Packages/JBotKit/Sources/` unless they start with `Tests/`.
   `just hub-dev` starts a local hub (`just robot-dev` adds a simulated robot);
   Settings > Hub > Automatic finds it over Bonjour (`_jbot._tcp`). Other
   Address takes a host and port where discovery does not work.
+- Access token: a hub started by `just up` or `just hub-dev` requires the
+  token it prints at startup (also in `hub/var/token` on that machine). Enter
+  it in Settings > Hub > Access Token for the selected hub; the paste button
+  takes it from the clipboard (Universal Clipboard from the Mac, or
+  `xcrun simctl pbcopy booted < hub/var/token` for the simulator; the
+  simulator cannot type into the secure field from the Mac keyboard). Tokens
+  live in the Keychain per hub (Bonjour name, or `host:port` for Other
+  Address). Automatic connects to a hub that requires a token only once one is
+  stored for it, and never joins an open hub while any token is stored, so a
+  stray hub on the network cannot take the phone over. The token is sent in
+  clear text on the LAN (see `docs/architecture.md`).
 - `just ios-check` lints with SwiftFormat, builds the app and runs the package
   tests on a simulator (`JBotSyncTests`, `JBotSpatialTests`,
   `JBotPerceptionTests`, `JBotMapTests`). `YOLOModelTests` runs the real model

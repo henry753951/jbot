@@ -1,4 +1,5 @@
 import Foundation
+import JBotContracts
 
 /// `SyncTransport` over `URLSessionWebSocketTask`.
 public struct WebSocketTransport: SyncTransport {
@@ -57,7 +58,7 @@ private final class WebSocketConnection: SyncConnection {
                         }
                     }
                 } catch {
-                    continuation.finish(throwing: error)
+                    continuation.finish(throwing: Self.refusal(of: task) ?? error)
                 }
             }
             continuation.onTermination = { _ in
@@ -69,6 +70,14 @@ private final class WebSocketConnection: SyncConnection {
 
     func send(_ message: Data) async throws {
         try await task.send(.data(message))
+    }
+
+    /// The hub's refusal, if it closed the connection with one. Application
+    /// close codes are not among `CloseCode`'s cases but keep their raw value.
+    private static func refusal(of task: URLSessionWebSocketTask) -> SyncError? {
+        guard task.closeCode.rawValue == JBCloseCode.tokenRejected.rawValue else { return nil }
+        let reason = task.closeReason.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        return .tokenRejected(reason: reason)
     }
 
     func close() {

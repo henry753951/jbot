@@ -23,7 +23,11 @@ struct JBotApp: App {
         let sync = SyncClient(clientName: "JBot iPhone")
         let spatial = Self.makeSpatialSession()
         _sync = State(initialValue: sync)
-        _connector = State(initialValue: HubConnector(sync: sync, discovery: BonjourHubDiscovery()))
+        _connector = State(initialValue: HubConnector(
+            sync: sync,
+            discovery: BonjourHubDiscovery(),
+            tokens: KeychainHubTokenStore(),
+        ))
         _control = State(initialValue: RobotControl(sync: sync))
         _spatial = State(initialValue: spatial)
         // Xcode compiles the bundled yolo26n.mlpackage to yolo26n.mlmodelc.

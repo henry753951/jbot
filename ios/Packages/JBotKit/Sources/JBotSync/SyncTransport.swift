@@ -33,6 +33,9 @@ public enum SyncError: Error, Equatable, LocalizedError {
     case unexpectedTextMessage
     case invalidDatagramPort
     case hubStoppedResponding
+    /// The hub closed the connection with `JBCloseCode.tokenRejected`: the
+    /// access token was missing or wrong. Retrying with it would fail again.
+    case tokenRejected(reason: String)
 
     public var errorDescription: String? {
         switch self {
@@ -41,6 +44,7 @@ public enum SyncError: Error, Equatable, LocalizedError {
         case .unexpectedTextMessage: "The hub sent a text message; the sync protocol is binary only."
         case .invalidDatagramPort: "The hub announced an invalid UDP port."
         case .hubStoppedResponding: "The hub stopped responding."
+        case let .tokenRejected(reason): reason
         }
     }
 }

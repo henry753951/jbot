@@ -7,14 +7,18 @@ public struct DiscoveredHub: Identifiable, Hashable, Sendable {
     public let name: String
     /// The WebSocket path from the TXT record.
     public let path: String
+    /// Whether Hello must carry an access token (TXT `auth=token`). Hubs that
+    /// predate access tokens advertise nothing and are open.
+    public let requiresToken: Bool
 
     public var id: String {
         name
     }
 
-    public init(name: String, path: String = HubEndpoint.defaultPath) {
+    public init(name: String, path: String = HubEndpoint.defaultPath, requiresToken: Bool = false) {
         self.name = name
         self.path = path
+        self.requiresToken = requiresToken
     }
 }
 
@@ -55,7 +59,11 @@ public struct HubBrowse: Equatable, Sendable {
         for service in services where byName[service.name] == nil {
             let path = service.txt["path"] ?? HubEndpoint.defaultPath
             guard path.hasPrefix("/") else { continue }
-            byName[service.name] = DiscoveredHub(name: service.name, path: path)
+            byName[service.name] = DiscoveredHub(
+                name: service.name,
+                path: path,
+                requiresToken: service.txt["auth"] == "token",
+            )
         }
         return byName.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }

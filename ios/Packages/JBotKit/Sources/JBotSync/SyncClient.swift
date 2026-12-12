@@ -10,6 +10,9 @@ public enum ConnectionState: Equatable, Sendable {
     case connected
     /// The last attempt failed or the connection dropped; the next attempt starts after `delay`.
     case waitingToRetry(failures: Int, delay: Duration)
+    /// The hub refused the access token, with its reason. No retry until
+    /// `connect(to:token:)` is called again.
+    case tokenRejected(reason: String)
 }
 
 public enum CallError: Error, Equatable, LocalizedError {
@@ -40,6 +43,8 @@ public enum CallError: Error, Equatable, LocalizedError {
 public final class SyncClient {
     public private(set) var state: ConnectionState = .disconnected
     public private(set) var endpoint: HubEndpoint?
+    /// The access token sent in Hello; empty for none.
+    public private(set) var token = ""
     /// Why the last attempt failed or the last connection dropped; cleared once connected.
     public private(set) var lastError: (any Error)?
     /// Whether `stream` topics currently travel over UDP.
@@ -92,15 +97,17 @@ public final class SyncClient {
         self.silenceTimeout = silenceTimeout
     }
 
-    /// Connects to `endpoint`, replacing any current connection, and reconnects
-    /// with backoff whenever the connection fails.
-    public func connect(to endpoint: HubEndpoint) {
+    /// Connects to `endpoint` with the hub's access `token` (empty for none),
+    /// replacing any current connection, and reconnects with backoff whenever
+    /// the connection fails, unless the hub rejects the token.
+    public func connect(to endpoint: HubEndpoint, token: String = "") {
         let previous = runTask
         previous?.cancel()
         if endpoint != self.endpoint {
             clock = HubClock()
         }
         self.endpoint = endpoint
+        self.token = token
         state = .connecting
         runTask = Task {
             await previous?.value
@@ -244,6 +251,10 @@ public final class SyncClient {
                 guard !Task.isCancelled else { return }
                 lastError = error
                 logger.notice("Hub connection to \(endpoint) ended: \(error.localizedDescription)")
+                if case let SyncError.tokenRejected(reason) = error {
+                    state = .tokenRejected(reason: reason)
+                    return
+                }
             }
             guard !Task.isCancelled else { return }
             failures += 1
@@ -287,6 +298,7 @@ public final class SyncClient {
         var hello = JBHello()
         hello.role = .phone
         hello.clientName = clientName
+        hello.token = token
         var helloFrame = JBFrame()
         helloFrame.hello = hello
         outbox.yield(Self.serialize(helloFrame))

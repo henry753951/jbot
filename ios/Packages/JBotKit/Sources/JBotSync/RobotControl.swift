@@ -170,7 +170,7 @@ public final class RobotControl {
     public var isReconnecting: Bool {
         switch sync.state {
         case .connecting, .waitingToRetry: true
-        case .connected, .disconnected: false
+        case .connected, .disconnected, .tokenRejected: false
         }
     }
 

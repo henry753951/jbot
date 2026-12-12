@@ -21,6 +21,25 @@ struct HubDiscoveryTests {
         #expect(hubs.map(\.path) == ["/v2/sync", "/sync"])
     }
 
+    @Test func `reads whether the hub requires an access token`() {
+        let hubs = HubBrowse.hubs(from: [
+            BrowsedService(name: "a", txt: ["auth": "token"]),
+            BrowsedService(name: "b", txt: ["auth": "none"]),
+            BrowsedService(name: "c", txt: [:]),
+        ])
+        #expect(hubs.map(\.requiresToken) == [true, false, false])
+    }
+
+    @Test func `in-memory token store keeps one token per hub`() {
+        let store = InMemoryHubTokenStore()
+        store.setToken("one", for: "lab")
+        store.setToken("two", for: "10.0.0.2:8765")
+        store.setToken("", for: "10.0.0.2:8765")
+        #expect(store.token(for: "lab") == "one")
+        #expect(store.token(for: "10.0.0.2:8765") == nil)
+        #expect(store.hubs() == ["lab"])
+    }
+
     @Test func `ignores advertisements without a usable path`() {
         let hubs = HubBrowse.hubs(from: [BrowsedService(name: "broken", txt: ["path": "sync"])])
         #expect(hubs.isEmpty)

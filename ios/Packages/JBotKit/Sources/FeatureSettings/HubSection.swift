@@ -65,6 +65,10 @@ struct HubSection: View {
             }
         }
 
+        if let hubKey = connector.hubKey {
+            AccessTokenSection(connector: connector, sync: sync, hubKey: hubKey)
+        }
+
         Section {
             LabeledContent("Status") {
                 StatusLabel(statusTitle, tone: statusTone)
@@ -113,6 +117,8 @@ struct HubSection: View {
         case .localNetworkDenied: String(localized: "No Local Network access")
         case .connecting: String(localized: "Connecting…")
         case .connected: String(localized: "Connected")
+        case .tokenRequired: String(localized: "Access token required")
+        case .tokenRejected: String(localized: "Access token rejected")
         case let .retrying(delay):
             String(
                 localized: "Retrying in \(delay.formatted(.units(allowed: [.seconds, .milliseconds], width: .narrow)))",
@@ -125,8 +131,72 @@ struct HubSection: View {
         case .off: .neutral
         case .searching, .connecting: .pending
         case .connected: .positive
-        case .retrying, .localNetworkDenied: .negative
+        case .retrying, .localNetworkDenied, .tokenRequired, .tokenRejected: .negative
         }
+    }
+}
+
+/// The access token for the current hub. The stored token is never shown;
+/// entering one replaces it and reconnects.
+private struct AccessTokenSection: View {
+    let connector: HubConnector
+    let sync: SyncClient
+    let hubKey: String
+    @State private var token = ""
+
+    var body: some View {
+        Section {
+            HStack {
+                SecureField(
+                    "Access Token",
+                    text: $token,
+                    prompt: Text(connector.hasToken ? "Saved" : "Paste or type the token"),
+                )
+                .textContentType(.password)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .onSubmit(save)
+                PasteButton(payloadType: String.self) { strings in
+                    guard let pasted = strings.first else { return }
+                    Task { @MainActor in
+                        token = pasted
+                        save()
+                    }
+                }
+                .labelStyle(.iconOnly)
+                .buttonBorderShape(.capsule)
+            }
+            Button("Save Token", action: save)
+                .disabled(trimmed.isEmpty)
+            if connector.hasToken {
+                Button("Remove Token", role: .destructive) {
+                    token = ""
+                    connector.setToken("")
+                }
+            }
+        } header: {
+            Text("Access Token")
+        } footer: {
+            VStack(alignment: .leading, spacing: Spacing.small) {
+                if case let .tokenRejected(reason) = sync.state, !reason.isEmpty {
+                    Text(verbatim: reason.prefix(1).uppercased() + reason.dropFirst() + ".")
+                }
+                Text(
+                    "For \(hubKey). The hub prints its token when it starts (`just up`), and keeps it in hub/var/token on that computer.",
+                )
+            }
+        }
+    }
+
+    private var trimmed: String {
+        token.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func save() {
+        guard !trimmed.isEmpty else { return }
+        connector.setToken(trimmed)
+        token = ""
     }
 }
 

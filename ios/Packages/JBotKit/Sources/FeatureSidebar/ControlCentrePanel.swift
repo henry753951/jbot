@@ -308,6 +308,7 @@ private struct ConnectionHeader: View {
         case .searching: connector.browse.hubs.isEmpty ? "Set Up Connection" : nil
         case .off, .localNetworkDenied: "Set Up Connection"
         case .retrying: "Connection Settings"
+        case .tokenRequired, .tokenRejected: "Enter Access Token"
         }
     }
 
@@ -315,7 +316,7 @@ private struct ConnectionHeader: View {
         switch connector.status {
         case .connected: control.summary.isRobotOnline ? .positive : .negative
         case .searching, .connecting, .retrying: .pending
-        case .localNetworkDenied: .negative
+        case .localNetworkDenied, .tokenRequired, .tokenRejected: .negative
         case .off: .neutral
         }
     }
@@ -328,6 +329,8 @@ private struct ConnectionHeader: View {
         case .localNetworkDenied: String(localized: "No Local Network Access")
         case .connecting: String(localized: "Connecting…")
         case .retrying: String(localized: "Reconnecting…")
+        case .tokenRequired: String(localized: "Access Token Required")
+        case .tokenRejected: String(localized: "Access Token Rejected")
         case .off: String(localized: "Not connected")
         }
     }
@@ -341,6 +344,10 @@ private struct ConnectionHeader: View {
             return String(localized: "Allow Local Network access to find the hub.")
         case .searching where connector.browse.hubs.isEmpty:
             return String(localized: "No hub found on this network yet.")
+        case .tokenRequired:
+            return String(localized: "The hub only lets in clients with its access token.")
+        case .tokenRejected:
+            return String(localized: "The hub doesn’t accept the saved token. Enter the current one.")
         case .connected where !control.summary.isRobotOnline:
             return String(localized: "The hub is connected, but the robot isn’t.")
         default:

@@ -6,6 +6,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct HubConnectorTests {
     let transport = InMemoryTransport()
+    let tokens = InMemoryHubTokenStore()
     let client: SyncClient
     let defaults: UserDefaults
     let studio = DiscoveredHub(name: "studio")
@@ -32,7 +33,7 @@ struct HubConnectorTests {
 
     @Test func `automatic connects to the hub on the network`() async {
         let discovery = SimulatedHubDiscovery(HubBrowse(hubs: [studio]), addresses: ["studio": first])
-        let connector = HubConnector(sync: client, discovery: discovery, defaults: defaults)
+        let connector = HubConnector(sync: client, discovery: discovery, tokens: tokens, defaults: defaults)
         let running = run(connector)
 
         await connected(to: first)
@@ -48,6 +49,7 @@ struct HubConnectorTests {
         let connector = HubConnector(
             sync: client,
             discovery: discovery,
+            tokens: tokens,
             defaults: defaults,
             resolveRetryDelay: .milliseconds(10),
         )
@@ -64,6 +66,7 @@ struct HubConnectorTests {
         let connector = HubConnector(
             sync: client,
             discovery: discovery,
+            tokens: tokens,
             defaults: defaults,
             resolveRetryDelay: .milliseconds(10),
         )
@@ -79,7 +82,7 @@ struct HubConnectorTests {
 
     @Test func `follows a hub that moved to another address`() async throws {
         let discovery = SimulatedHubDiscovery(HubBrowse(hubs: [studio]), addresses: ["studio": first])
-        let connector = HubConnector(sync: client, discovery: discovery, defaults: defaults)
+        let connector = HubConnector(sync: client, discovery: discovery, tokens: tokens, defaults: defaults)
         let running = run(connector)
         var peers = transport.peers.makeAsyncIterator()
         let hub = try #require(await peers.next())
@@ -95,7 +98,7 @@ struct HubConnectorTests {
 
     @Test func `waits while no hub is found`() async {
         let discovery = SimulatedHubDiscovery()
-        let connector = HubConnector(sync: client, discovery: discovery, defaults: defaults)
+        let connector = HubConnector(sync: client, discovery: discovery, tokens: tokens, defaults: defaults)
         let running = run(connector)
 
         await waitUntil { connector.status == .searching }
@@ -111,14 +114,14 @@ struct HubConnectorTests {
             HubBrowse(hubs: [garage, studio]),
             addresses: ["garage": first, "studio": second],
         ) }
-        let picker = HubConnector(sync: client, discovery: network(), defaults: defaults)
+        let picker = HubConnector(sync: client, discovery: network(), tokens: tokens, defaults: defaults)
         picker.choose(.named("studio"))
         let running = run(picker)
         await connected(to: second)
         running.cancel()
         client.disconnect()
 
-        let later = HubConnector(sync: client, discovery: network(), defaults: defaults)
+        let later = HubConnector(sync: client, discovery: network(), tokens: tokens, defaults: defaults)
         later.choose(.automatic)
         let runningLater = run(later)
         await connected(to: second)
@@ -129,20 +132,21 @@ struct HubConnectorTests {
 
     @Test func `a manual address is used and remembered`() async {
         let discovery = SimulatedHubDiscovery(HubBrowse(hubs: [studio]), addresses: ["studio": first])
-        let connector = HubConnector(sync: client, discovery: discovery, defaults: defaults)
+        let connector = HubConnector(sync: client, discovery: discovery, tokens: tokens, defaults: defaults)
         let running = run(connector)
         connector.choose(.manual(second))
 
         await connected(to: second)
         #expect(connector.currentHub == nil)
-        #expect(HubConnector(sync: client, discovery: discovery, defaults: defaults).choice == .manual(second))
+        #expect(HubConnector(sync: client, discovery: discovery, tokens: tokens, defaults: defaults)
+            .choice == .manual(second))
         running.cancel()
         client.disconnect()
     }
 
     @Test func `stays off after disconnecting until asked to connect`() async {
         let discovery = SimulatedHubDiscovery(HubBrowse(hubs: [studio]), addresses: ["studio": first])
-        let connector = HubConnector(sync: client, discovery: discovery, defaults: defaults)
+        let connector = HubConnector(sync: client, discovery: discovery, tokens: tokens, defaults: defaults)
         let running = run(connector)
         await connected(to: first)
 
@@ -160,10 +164,139 @@ struct HubConnectorTests {
 
     @Test func `reports when Local Network access is off`() async {
         let discovery = SimulatedHubDiscovery(HubBrowse(status: .localNetworkDenied))
-        let connector = HubConnector(sync: client, discovery: discovery, defaults: defaults)
+        let connector = HubConnector(sync: client, discovery: discovery, tokens: tokens, defaults: defaults)
         let running = run(connector)
 
         await waitUntil { connector.status == .localNetworkDenied }
         running.cancel()
+    }
+
+    @Test func `connects with the token stored for the hub`() async throws {
+        let lab = DiscoveredHub(name: "lab", requiresToken: true)
+        tokens.setToken("secret", for: "lab")
+        let discovery = SimulatedHubDiscovery(HubBrowse(hubs: [lab]), addresses: ["lab": first])
+        let connector = HubConnector(sync: client, discovery: discovery, tokens: tokens, defaults: defaults)
+        let running = run(connector)
+        var peers = transport.peers.makeAsyncIterator()
+        let hub = try #require(await peers.next())
+
+        let hello = try #require(try await hub.nextFrame()).hello
+        #expect(hello.token == "secret")
+        #expect(connector.hubKey == "lab")
+        #expect(connector.hasToken)
+        running.cancel()
+        client.disconnect()
+    }
+
+    @Test func `asks for a token the hub requires and connects once it is entered`() async throws {
+        let lab = DiscoveredHub(name: "lab", requiresToken: true)
+        let discovery = SimulatedHubDiscovery(HubBrowse(hubs: [lab]), addresses: ["lab": first])
+        let connector = HubConnector(sync: client, discovery: discovery, tokens: tokens, defaults: defaults)
+        let running = run(connector)
+        await waitUntil { connector.status == .tokenRequired }
+        #expect(connector.hubKey == "lab")
+        #expect(transport.connectAttempts == 0)
+
+        connector.setToken(" secret\n")
+
+        var peers = transport.peers.makeAsyncIterator()
+        let hub = try #require(await peers.next())
+        #expect(try #require(try await hub.nextFrame()).hello.token == "secret")
+        await connected(to: first)
+        #expect(tokens.token(for: "lab") == "secret")
+        running.cancel()
+        client.disconnect()
+    }
+
+    @Test func `a typed address that requires a token reports it`() async throws {
+        let connector = HubConnector(
+            sync: client,
+            discovery: SimulatedHubDiscovery(),
+            tokens: tokens,
+            defaults: defaults,
+        )
+        connector.choose(.manual(first))
+        var peers = transport.peers.makeAsyncIterator()
+        let hub = try #require(await peers.next())
+        _ = try await hub.nextFrame()
+        await hub.rejectToken("this hub requires an access token")
+
+        await waitUntil { connector.status == .tokenRequired }
+        #expect(connector.hubKey == first.description)
+        client.disconnect()
+    }
+
+    @Test func `reports a rejected token and does not retry it`() async throws {
+        tokens.setToken("stale", for: first.description)
+        let connector = HubConnector(
+            sync: client,
+            discovery: SimulatedHubDiscovery(),
+            tokens: tokens,
+            defaults: defaults,
+        )
+        connector.choose(.manual(first))
+        var peers = transport.peers.makeAsyncIterator()
+        let hub = try #require(await peers.next())
+        #expect(try #require(try await hub.nextFrame()).hello.token == "stale")
+        await hub.rejectToken("access token rejected")
+
+        await waitUntil { connector.status == .tokenRejected }
+        #expect(client.state == .tokenRejected(reason: "access token rejected"))
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(transport.connectAttempts == 1)
+        client.disconnect()
+    }
+
+    @Test func `automatic prefers a hub it holds a token for`() async {
+        let open = DiscoveredHub(name: "garage")
+        let lab = DiscoveredHub(name: "lab", requiresToken: true)
+        tokens.setToken("secret", for: "lab")
+        let discovery = SimulatedHubDiscovery(
+            HubBrowse(hubs: [open, lab]),
+            addresses: ["garage": first, "lab": second],
+        )
+        let connector = HubConnector(sync: client, discovery: discovery, tokens: tokens, defaults: defaults)
+        let running = run(connector)
+
+        await connected(to: second)
+        #expect(connector.currentHub == lab)
+        #expect(client.token == "secret")
+        running.cancel()
+        client.disconnect()
+    }
+
+    @Test func `automatic never joins an open hub once it holds a token`() async throws {
+        tokens.setToken("secret", for: "lab")
+        let discovery = SimulatedHubDiscovery(HubBrowse(hubs: [studio]), addresses: ["studio": first])
+        let connector = HubConnector(sync: client, discovery: discovery, tokens: tokens, defaults: defaults)
+        let running = run(connector)
+
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(connector.chosenHub == nil)
+        #expect(connector.status == .searching)
+        #expect(transport.connectAttempts == 0)
+        running.cancel()
+    }
+
+    @Test func `automatic moves on from a hub that rejected its token`() async throws {
+        let lab = DiscoveredHub(name: "lab", requiresToken: true)
+        let annex = DiscoveredHub(name: "annex", requiresToken: true)
+        tokens.setToken("old", for: "annex")
+        tokens.setToken("current", for: "lab")
+        let discovery = SimulatedHubDiscovery(
+            HubBrowse(hubs: [annex, lab]),
+            addresses: ["annex": first, "lab": second],
+        )
+        let connector = HubConnector(sync: client, discovery: discovery, tokens: tokens, defaults: defaults)
+        let running = run(connector)
+        var peers = transport.peers.makeAsyncIterator()
+        let annexHub = try #require(await peers.next())
+        _ = try await annexHub.nextFrame()
+        await annexHub.rejectToken("access token rejected")
+
+        await connected(to: second)
+        #expect(connector.currentHub == lab)
+        running.cancel()
+        client.disconnect()
     }
 }

@@ -184,4 +184,9 @@ actor HubPeer {
     func fail() {
         outgoing.finish(throwing: URLError(.networkConnectionLost))
     }
+
+    /// Closes the connection the way the hub refuses an access token.
+    func rejectToken(_ reason: String) {
+        outgoing.finish(throwing: SyncError.tokenRejected(reason: reason))
+    }
 }
