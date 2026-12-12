@@ -53,6 +53,9 @@ Or alone against a running hub: `just inference-dev` (`--model yolo26s`,
 `--device cpu`, `--track` ...). `jbot-inference --hub auto --model yolo26n
 --device auto`; `--hub auto` (the default) finds the hub over mDNS, a
 `ws://HOST:8765/sync` URL skips discovery (`just up` passes localhost).
+`--token` (default `$JBOT_HUB_TOKEN`) is the hub's access token; `just up` and
+`just inference-dev` pass the one in `hub/var/token`. A refused token ends the
+service with the hub's reason.
 The first run downloads the official weights to `var/weights/`. `--track`
 adds ByteTrack ids (`Detection.track_id`), stable across the frames this
 process sees; without it `track_id` is 0. The sim camera logs results per
