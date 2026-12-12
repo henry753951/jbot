@@ -44,7 +44,7 @@ describe("summarisePresence", () => {
   });
 
   it("counts nobody online without a live hub connection, whatever presence it last saw", () => {
-    for (const hub of ["disconnected", "connecting"] as const) {
+    for (const hub of ["disconnected", "connecting", "rejected"] as const) {
       const summary = summarisePresence(hub, EVERYONE);
 
       expect(summary.robot).toBeUndefined();
@@ -53,6 +53,7 @@ describe("summarisePresence", () => {
     }
     expect(summarisePresence("disconnected", EVERYONE).label).toBe("Hub disconnected");
     expect(summarisePresence("connecting", EVERYONE).label).toBe("Connecting to hub");
+    expect(summarisePresence("rejected", EVERYONE).label).toBe("Access token needed");
   });
 
   it("does not call the robot offline before the hub has said who is there", () => {

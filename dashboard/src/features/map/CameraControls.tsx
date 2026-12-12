@@ -81,7 +81,12 @@ export function CameraControls({
     }
     invalidate();
   });
-  useLayoutEffect(() => frame(), [frameKey, view, aspect, follow, resetKey]);
+  // Frames once the canvas has a size and again when the room or the view
+  // changes, never on a resize: that would throw away the user's orbit and zoom.
+  const isLaidOut = size.width > 0 && size.height > 0;
+  useLayoutEffect(() => {
+    if (isLaidOut) frame();
+  }, [frameKey, view, follow, resetKey, isLaidOut]);
 
   useFrame((state, delta) => {
     const orbit = controls.current;

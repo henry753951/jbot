@@ -6,6 +6,8 @@ import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
 
 import { themes, defaultThemeSlug } from "../astryx-themes";
 import { MapView } from "../features/map/MapView";
+import { useConnectionState } from "../sync";
+import { AccessTokenPrompt } from "../ui/AccessTokenPrompt";
 import { ModeControl } from "../ui/ModeControl";
 import { PresenceBadge } from "../ui/PresenceBadge";
 import { StopButton } from "../ui/StopButton";
@@ -41,6 +43,7 @@ function Workspace() {
 }
 
 export function App() {
+  const isRejected = useConnectionState() === "rejected";
   return (
     <Theme theme={themes[defaultThemeSlug]}>
       <AppShell
@@ -63,7 +66,7 @@ export function App() {
           />
         }
       >
-        <Workspace />
+        {isRejected ? <AccessTokenPrompt /> : <Workspace />}
       </AppShell>
     </Theme>
   );

@@ -19,6 +19,7 @@ const HUB_TONES = {
   connected: "success",
   connecting: "warning",
   disconnected: "error",
+  rejected: "error",
 } as const satisfies Record<PresenceSummary["hub"], StatusTone>;
 
 function PeerRow({ peer }: { peer: Peer }) {

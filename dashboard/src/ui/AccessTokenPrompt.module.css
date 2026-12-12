@@ -1,0 +1,6 @@
+.prompt {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: var(--spacing-4);
+}

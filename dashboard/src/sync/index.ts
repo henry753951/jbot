@@ -1,10 +1,12 @@
 export { CallError, SyncClient, sameOriginSyncUrl } from "./SyncClient";
+export { takeAccessToken } from "./accessToken";
 export type { ConnectionState, SyncClientOptions, SyncSocket } from "./SyncClient";
 export { unixMsToNs, unixNsToMs } from "./hubClock";
 export type { HubClock } from "./hubClock";
 export type { CommandTopic, PublishTopic } from "./topicKinds";
 export {
   SyncProvider,
+  useAccessToken,
   useCall,
   useConnectionState,
   useHubClock,

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StartCalibrationSchema } from "../gen/proto/jbot/v1/calibration_pb";
 import { DriveParamsSchema } from "../gen/proto/jbot/v1/drive_pb";
-import { FrameSchema, Role } from "../gen/proto/jbot/v1/sync_pb";
+import { CloseCode, FrameSchema, Role } from "../gen/proto/jbot/v1/sync_pb";
 import type { Call, Frame, Publish, TimeSync } from "../gen/proto/jbot/v1/sync_pb";
 import { topics } from "../gen/topics";
 import { unixMsToNs, unixNsToMs } from "./hubClock";
@@ -42,8 +42,8 @@ class FakeSocket implements SyncSocket {
     this.onopen?.(new Event("open"));
   }
 
-  drop(): void {
-    this.onclose?.(new Event("close") as CloseEvent);
+  drop(code = 1006): void {
+    this.onclose?.(Object.assign(new Event("close"), { code }) as CloseEvent);
   }
 
   receive(frame: MessageInitShape<typeof FrameSchema>): void {
@@ -270,6 +270,34 @@ describe("SyncClient", () => {
 
     vi.advanceTimersByTime(100);
     expect(sockets).toHaveLength(2);
+  });
+
+  it("presents its access token in every Hello", () => {
+    client.setAccessToken("s3cret");
+    client.connect();
+    lastSocket().acceptConnection();
+    lastSocket().drop();
+    vi.advanceTimersByTime(100);
+    lastSocket().acceptConnection();
+
+    expect(sockets.map((socket) => socket.lastSent("hello").token)).toEqual(["s3cret", "s3cret"]);
+  });
+
+  it("waits for another token instead of retrying when the hub refuses this one", () => {
+    client.connect();
+    lastSocket().acceptConnection();
+    lastSocket().drop(CloseCode.TOKEN_REJECTED);
+
+    expect(client.connectionState).toBe("rejected");
+    vi.advanceTimersByTime(10_000);
+    expect(sockets).toHaveLength(1);
+
+    client.setAccessToken("s3cret");
+    expect(client.connectionState).toBe("connecting");
+    expect(sockets).toHaveLength(2);
+    lastSocket().acceptConnection();
+    expect(lastSocket().lastSent("hello").token).toBe("s3cret");
+    expect(client.connectionState).toBe("connected");
   });
 
   it("stops reconnecting once closed", () => {

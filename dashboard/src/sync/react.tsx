@@ -10,6 +10,7 @@ import {
 import type { ReactNode } from "react";
 import type { MessageInitShape, MessageShape } from "@bufbuild/protobuf";
 
+import { storeAccessToken } from "./accessToken";
 import type { HubClock } from "./hubClock";
 import type { ConnectionState, SyncClient } from "./SyncClient";
 import type { CommandTopic, PublishTopic } from "./topicKinds";
@@ -131,4 +132,21 @@ export function useHubClock(): HubClock | undefined {
     [client],
   );
   return useSyncExternalStore(subscribe, () => client.hubClock);
+}
+
+/**
+ * The access token the client presents, and a function that presents another
+ * one (reconnecting if the hub refused the last) and stores it for the next
+ * visit. Read the token while rendering for the "rejected" state only.
+ */
+export function useAccessToken(): { token: string; setToken: (token: string) => void } {
+  const client = useSyncClient();
+  const setToken = useCallback(
+    (token: string) => {
+      storeAccessToken(window.localStorage, token);
+      client.setAccessToken(token);
+    },
+    [client],
+  );
+  return { token: client.accessToken, setToken };
 }

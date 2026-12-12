@@ -1,14 +1,18 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import type { MessageInitShape, MessageShape } from "@bufbuild/protobuf";
 
-import { FrameSchema, Role } from "../gen/proto/jbot/v1/sync_pb";
+import { CloseCode, FrameSchema, Role } from "../gen/proto/jbot/v1/sync_pb";
 import type { Reply, TimeSync } from "../gen/proto/jbot/v1/sync_pb";
 import type { Topic } from "../gen/topics";
 import { HubClockEstimator, localNow, unixMsToNs, unixNsToMs } from "./hubClock";
 import type { HubClock } from "./hubClock";
 import type { CommandTopic, PublishTopic } from "./topicKinds";
 
-export type ConnectionState = "connecting" | "connected" | "disconnected";
+/**
+ * `rejected`: the hub refused the access token (or none was given) and the
+ * client waits for `setAccessToken` instead of retrying.
+ */
+export type ConnectionState = "connecting" | "connected" | "disconnected" | "rejected";
 
 /** The part of the browser `WebSocket` the client uses, so tests can supply a fake. */
 export interface SyncSocket {
@@ -24,6 +28,8 @@ export interface SyncClientOptions {
   /** Absolute `ws:` or `wss:` URL of the hub's sync endpoint. */
   url: string;
   clientName: string;
+  /** The hub's access token, sent in Hello; empty for a hub that needs none. */
+  accessToken?: string;
   createSocket?: (url: string) => SyncSocket;
   initialRetryDelayMs?: number;
   maxRetryDelayMs?: number;
@@ -73,7 +79,7 @@ export function sameOriginSyncUrl(location: Location): string {
  * exponential backoff until `close()` is called.
  */
 export class SyncClient {
-  readonly #options: Required<SyncClientOptions>;
+  readonly #options: Required<Omit<SyncClientOptions, "accessToken">>;
   readonly #topics = new Map<string, TopicEntry>();
   readonly #connectionListeners = new Set<() => void>();
   readonly #clockListeners = new Set<() => void>();
@@ -87,8 +93,10 @@ export class SyncClient {
   #lastCallId = 0;
   #unansweredTimeSyncs = 0;
   #isClosed = true;
+  #accessToken: string;
 
   constructor(options: SyncClientOptions) {
+    this.#accessToken = options.accessToken ?? "";
     this.#options = {
       createSocket: (url) => new WebSocket(url),
       initialRetryDelayMs: 500,
@@ -109,6 +117,20 @@ export class SyncClient {
    */
   get hubClock(): HubClock | undefined {
     return this.#clock.clock;
+  }
+
+  /** The token the client presents; empty when it has none. */
+  get accessToken(): string {
+    return this.#accessToken;
+  }
+
+  /** Presents `token` from now on, reconnecting at once if the hub refused the last one. */
+  setAccessToken(token: string): void {
+    this.#accessToken = token;
+    if (this.#state !== "rejected") return;
+    this.#retryDelayMs = this.#options.initialRetryDelayMs;
+    this.#setState("connecting");
+    this.#open();
   }
 
   connect(): void {
@@ -231,7 +253,7 @@ export class SyncClient {
     socket.binaryType = "arraybuffer";
     socket.onopen = () => this.#handleOpen();
     socket.onmessage = (event) => this.#handleMessage(event.data);
-    socket.onclose = () => this.#handleClose();
+    socket.onclose = (event) => this.#handleClose(event.code);
     this.#socket = socket;
   }
 
@@ -243,7 +265,11 @@ export class SyncClient {
     this.#send({
       body: {
         case: "hello",
-        value: { role: Role.DASHBOARD, clientName: this.#options.clientName },
+        value: {
+          role: Role.DASHBOARD,
+          clientName: this.#options.clientName,
+          token: this.#accessToken,
+        },
       },
     });
     const subscribed = [...this.#topics.values()]
@@ -308,8 +334,12 @@ export class SyncClient {
     this.#sendTimeSync();
   }
 
-  #handleClose(): void {
+  #handleClose(code?: number): void {
     this.#detachSocket();
+    if (code === CloseCode.TOKEN_REJECTED && !this.#isClosed) {
+      this.#setState("rejected");
+      return;
+    }
     this.#setState("disconnected");
     if (this.#isClosed) return;
     this.#retryTimer = setTimeout(() => {

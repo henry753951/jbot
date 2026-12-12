@@ -25,33 +25,34 @@ needs a shared home, not a lint exception.
 
 ## Use what exists
 
-| Need                                        | Use                                                                                          |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Latest value of a state or stream topic     | `useTopic(topics.x)` in `src/sync`                                                           |
-| One derived value, re-render on change only | `useTopicSelector(topics.x, select, { isEqual })` in `src/sync`                              |
-| Every sample, without rendering (refs, 3D)  | `useTopicListener(topics.x, listener, { isSubscribed })` in `src/sync`                       |
-| Publish on a state or stream topic          | `usePublish(topics.x)` in `src/sync`                                                         |
-| Call a command topic, await its reply       | `useCall(topics.x)` in `src/sync`; rejects `CallError`                                       |
-| Hub time (scheduling, timestamps)           | `useHubClock()` in `src/sync`; `unixMsToNs`/`unixNsToMs`                                     |
-| Hub connection state                        | `useConnectionState()` in `src/sync`                                                         |
-| Status dot plus text                        | `StatusLabel` in `src/ui`                                                                    |
-| Hub, robot and phone online, peer list      | `PresenceBadge`; `usePresence()` / `summarisePresence` in `src/ui`                           |
-| Robot's control mode, switch it             | `ModeControl` in `src/ui` (top bar)                                                          |
-| Why driving or calibrating is blocked now   | `driveAvailability`, `calibrationAvailability` in `src/ui/control`                           |
-| E-stop: engage (also Esc), show, release    | `StopButton` in `src/ui`; `engageEstop`, `releaseEstop` in `estop`                           |
-| Titled region of the page                   | `Panel` in `src/ui`                                                                          |
-| Labelled number with fixed precision        | `NumericField` in `src/ui`; `status` for feedback                                            |
-| Distance-faded floor grid                   | `FloorGrid` in `src/scene`                                                                   |
-| JetBot, tracking ring, heading and trail    | `RobotMarker` (`GroundPose`) in `src/scene`                                                  |
-| Phone camera glyph and floor footprint      | `PhoneCamera` (`CameraPose`) in `src/scene`                                                  |
-| View pyramid corners, edges, floor section  | `viewRectangle`, `viewEdges`, `floorSection` in `src/scene/frustum`                          |
-| Camera picture on the view's far face       | `PhoneCamera` `picture` (`FacePicture`); `uprightTurns`, `farFaceUvs` in `src/scene/picture` |
-| Decoded camera frames, one decode for all   | `useCameraPicture(isShown)` (`CameraPicture`) in `features/map`                              |
-| Results matched to frames, box placement    | `pictureWithDetections`, `containRect`, `boxRect`, `labelRect` in `map/detectionOverlay`     |
-| Edit `perception/config`, server available  | `editedConfig`, `effectiveConfig`, `inferenceService` in `features/map/perceptionConfig`     |
-| Hover, tap and keyboard picking             | `OrientedBox`, `PickTarget`, `pickNearest` in `src/scene/picking`                            |
-| Cutaway room and objects                    | `RoomLayout` in `src/scene`                                                                  |
-| Theme colors and object categories          | `useSceneColors()`, `SURFACE_COLOR`, `objectGroup()`                                         |
+| Need                                        | Use                                                                                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Latest value of a state or stream topic     | `useTopic(topics.x)` in `src/sync`                                                                                             |
+| One derived value, re-render on change only | `useTopicSelector(topics.x, select, { isEqual })` in `src/sync`                                                                |
+| Every sample, without rendering (refs, 3D)  | `useTopicListener(topics.x, listener, { isSubscribed })` in `src/sync`                                                         |
+| Publish on a state or stream topic          | `usePublish(topics.x)` in `src/sync`                                                                                           |
+| Call a command topic, await its reply       | `useCall(topics.x)` in `src/sync`; rejects `CallError`                                                                         |
+| Hub time (scheduling, timestamps)           | `useHubClock()` in `src/sync`; `unixMsToNs`/`unixNsToMs`                                                                       |
+| Hub connection state                        | `useConnectionState()` in `src/sync`; `"rejected"` while the hub refuses the access token                                      |
+| Access token: read, change                  | `takeAccessToken` (fragment, then localStorage) in `src/sync/accessToken`; `useAccessToken()`; `AccessTokenPrompt` in `src/ui` |
+| Status dot plus text                        | `StatusLabel` in `src/ui`                                                                                                      |
+| Hub, robot and phone online, peer list      | `PresenceBadge`; `usePresence()` / `summarisePresence` in `src/ui`                                                             |
+| Robot's control mode, switch it             | `ModeControl` in `src/ui` (top bar)                                                                                            |
+| Why driving or calibrating is blocked now   | `driveAvailability`, `calibrationAvailability` in `src/ui/control`                                                             |
+| E-stop: engage (also Esc), show, release    | `StopButton` in `src/ui`; `engageEstop`, `releaseEstop` in `estop`                                                             |
+| Titled region of the page                   | `Panel` in `src/ui`                                                                                                            |
+| Labelled number with fixed precision        | `NumericField` in `src/ui`; `status` for feedback                                                                              |
+| Distance-faded floor grid                   | `FloorGrid` in `src/scene`                                                                                                     |
+| JetBot, tracking ring, heading and trail    | `RobotMarker` (`GroundPose`) in `src/scene`                                                                                    |
+| Phone camera glyph and floor footprint      | `PhoneCamera` (`CameraPose`) in `src/scene`                                                                                    |
+| View pyramid corners, edges, floor section  | `viewRectangle`, `viewEdges`, `floorSection` in `src/scene/frustum`                                                            |
+| Camera picture on the view's far face       | `PhoneCamera` `picture` (`FacePicture`); `uprightTurns`, `farFaceUvs` in `src/scene/picture`                                   |
+| Decoded camera frames, one decode for all   | `useCameraPicture(isShown)` (`CameraPicture`) in `features/map`                                                                |
+| Results matched to frames, box placement    | `pictureWithDetections`, `containRect`, `boxRect`, `labelRect` in `map/detectionOverlay`                                       |
+| Edit `perception/config`, server available  | `editedConfig`, `effectiveConfig`, `inferenceService` in `features/map/perceptionConfig`                                       |
+| Hover, tap and keyboard picking             | `OrientedBox`, `PickTarget`, `pickNearest` in `src/scene/picking`                                                              |
+| Cutaway room and objects                    | `RoomLayout` in `src/scene`                                                                                                    |
+| Theme colors and object categories          | `useSceneColors()`, `SURFACE_COLOR`, `objectGroup()`                                                                           |
 
 ## UI rules
 
@@ -94,7 +95,13 @@ needs a shared home, not a lint exception.
 
 - `just hub-dev` starts the hub on :8765; `just robot-dev` adds the robot agent
   with simulated motors.
-- `just dashboard-dev` serves http://localhost:5173 and proxies `/sync` to it.
+- The hub requires an access token. Open the dashboard URL it prints
+  (`http://HOST:8765/#token=…`): the page stores the token in localStorage
+  and removes it from the address bar; the fragment never reaches the server
+  or its logs. Without a token, or with a rejected one, the page shows "Enter
+  access token". The built bundle never contains a token.
+- `just dashboard-dev` serves http://localhost:5173 and proxies `/sync` to it;
+  open http://localhost:5173/#token=… once (the token is in `hub/var/token`).
   Without a hub the header shows "Hub disconnected" and the client retries
   with backoff; the browser logs each failed attempt. `just dashboard-check`
   before pushing.

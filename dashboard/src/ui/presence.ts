@@ -30,6 +30,7 @@ export function summarisePresence(
   const services = peers.filter((peer) => peer.role === Role.SERVICE);
   const base = { hub, robot, phone, services, peers };
   if (hub === "disconnected") return { ...base, label: "Hub disconnected" };
+  if (hub === "rejected") return { ...base, label: "Access token needed" };
   if (hub === "connecting") return { ...base, label: "Connecting to hub" };
   if (presence === undefined) return { ...base, label: "Hub connected" };
   if (robot === undefined) return { ...base, label: "Robot offline" };
