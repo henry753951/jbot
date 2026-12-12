@@ -1,0 +1,120 @@
+[project]
+name = "jbot-robot"
+version = "0.1.0"
+description = "JBot robot agent: motors, drive safety, control mode and calibration, as a hub client."
+requires-python = ">=3.12"
+# Runs on the JetBot: every dependency must ship a manylinux2014_aarch64 wheel or be pure
+# Python (see AGENTS.md, "Platform constraint").
+dependencies = [
+    "jbot-sdk",
+    "protobuf>=7.36.2,<8",
+    "smbus2>=0.6.1",
+]
+
+[project.scripts]
+jbot-robot = "jbot_robot.agent:main"
+jbot-sim-phone = "jbot_robot.sim.cli:main"
+jbot-sim-camera = "jbot_robot.sim.camera:main"
+
+[dependency-groups]
+dev = [
+    # The real hub, served in-process by the tests.
+    "jbot-hub",
+    "import-linter>=2.17",
+    # jbot-sim-camera only; a laptop tool, so it stays off the robot.
+    "opencv-python-headless>=5.1.0.95",
+    "pyright>=1.1.414",
+    "pytest>=9.2",
+    "pytest-asyncio>=1.5",
+    "ruff>=0.17.7",
+]
+
+[tool.uv.sources]
+jbot-sdk = { path = "../pylib", editable = true }
+jbot-hub = { path = "../hub", editable = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jbot_robot"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", "I", "N", "UP", "B", "BLE", "C4", "SIM", "RET", "PIE", "PTH",
+    "PT", "ASYNC", "RUF",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["jbot", "jbot_client", "jbot_hub", "jbot_robot"]
+
+[tool.pyright]
+include = ["src", "tests"]
+strict = ["src"]
+pythonVersion = "3.12"
+extraPaths = ["src"]
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["error"]
+
+[tool.importlinter]
+root_packages = ["jbot_robot", "jbot", "jbot_client"]
+
+[[tool.importlinter.contracts]]
+name = "agent wires calibration, control and drive; publishing and hardware at the bottom"
+type = "layers"
+layers = [
+    "jbot_robot.agent",
+    "jbot_robot.calibration",
+    "jbot_robot.control",
+    "jbot_robot.drive",
+    "jbot_robot.publishing | jbot_robot.hardware",
+]
+
+[[tool.importlinter.contracts]]
+name = "calibration moves the robot only through control"
+type = "forbidden"
+source_modules = ["jbot_robot.calibration"]
+forbidden_modules = ["jbot_robot.hardware"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "drive and hardware never talk to the hub: safety must not depend on the network"
+type = "forbidden"
+source_modules = ["jbot_robot.drive", "jbot_robot.hardware"]
+forbidden_modules = ["jbot_client"]
+
+[[tool.importlinter.contracts]]
+name = "hardware imports nothing from the project"
+type = "forbidden"
+source_modules = ["jbot_robot.hardware"]
+forbidden_modules = ["jbot"]
+
+[[tool.importlinter.contracts]]
+name = "the simulated phone is a separate hub client, never part of the agent"
+type = "forbidden"
+source_modules = ["jbot_robot.sim"]
+forbidden_modules = [
+    "jbot_robot.agent",
+    "jbot_robot.calibration",
+    "jbot_robot.control",
+    "jbot_robot.drive",
+    "jbot_robot.hardware",
+    "jbot_robot.publishing",
+]
+
+[[tool.importlinter.contracts]]
+name = "the agent never imports the simulated phone"
+type = "forbidden"
+source_modules = ["jbot_robot.agent"]
+forbidden_modules = ["jbot_robot.sim"]

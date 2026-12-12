@@ -1,0 +1,21 @@
+# The robot agent, run as the user named after the @: `systemctl enable --now jbot-robot@jetbot`.
+# Expects `just robot-deploy` to have installed it in ~/jbot/robot. It finds the hub over mDNS;
+# for standalone mode point it at the local hub instead (see robot/AGENTS.md, "Deploy").
+[Unit]
+Description=JBot robot agent (%i)
+Wants=network-online.target
+After=network-online.target jbot-hub@%i.service
+
+[Service]
+User=%i
+WorkingDirectory=/home/%i/jbot/robot
+Environment=JBOT_HUB=auto
+ExecStart=/home/%i/jbot/robot/.venv/bin/jbot-robot --hub ${JBOT_HUB}
+# SIGTERM stops the motors before the agent exits.
+KillSignal=SIGTERM
+TimeoutStopSec=5
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

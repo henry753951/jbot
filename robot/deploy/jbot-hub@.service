@@ -1,0 +1,17 @@
+# The hub on the robot itself, for standalone mode: `systemctl enable --now jbot-hub@jetbot`.
+# Expects `just robot-deploy` to have installed it in ~/jbot/hub; persisted state goes to
+# ~/jbot/hub/var/state and ~/jbot/dashboard/dist is served at /.
+[Unit]
+Description=JBot sync hub, standalone on the robot (%i)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=%i
+WorkingDirectory=/home/%i/jbot/hub
+ExecStart=/home/%i/jbot/hub/.venv/bin/jbot-hub
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
