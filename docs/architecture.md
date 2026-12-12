@@ -54,9 +54,21 @@ networking code exists on any platform.
 `owner` names who may publish (`hub`, `robot`, `phone`, `dashboard`,
 `service`, `any`). The hub rejects publishes from other roles and publishes
 `hub`-owned topics itself. A command is served by the one client of its owner
-role that sent `Serve` for it (the newest, if several); the hub relays each
-`Call` to it and the `Reply` back, and refuses the call itself when nobody
-serves it. Python clients use `jbot_client` from `pylib/`; the hub keeps its
+role that sent `Serve` for it; the hub relays each `Call` to it and the
+`Reply` back, and refuses the call itself when nobody serves it.
+
+**One server per command.** While one identity (role and `Hello.client_name`)
+serves a command topic on a live connection, the hub refuses a `Serve` for it
+from any other identity and closes that connection with
+`CLOSE_CODE_SERVE_CONFLICT`; the robot agent exits with "another robot '…' is
+already connected to this hub". The same identity serving again (an agent that
+reconnected before the hub noticed its old connection drop) takes over, and
+the hub closes the old connection. So a second agent, say a classmate's
+`just robot-dev` pointed at your hub, cannot take the e-stop away from the
+real one. Robot agents are named after their host by default (`--name`).
+Because the agent serves before it publishes anything, a refused agent never
+publishes robot-owned state either; a robot-role client that never serves
+could still publish it (only someone holding the token). Python clients use `jbot_client` from `pylib/`; the hub keeps its
 own server-side code.
 
 **Sender identity.** The hub stamps every `Publish` and `Call` it delivers with
@@ -71,9 +83,47 @@ round trip (clients report it in their TimeSync requests). It changes on
 Hello, disconnect and when a reported round trip changes.
 
 **Discovery.** The hub advertises `_jbot._tcp` over Bonjour/mDNS ("JBot hub on
-<host>", SRV port = the WebSocket port, TXT `path=/sync` and `udp=<port or
-0>`, IPv4 LAN addresses). Python clients default to `--hub auto`, which takes
-the first hub found within 10 s; an explicit `ws://` URL skips discovery.
+<host>", SRV port = the WebSocket port, TXT `path=/sync`, `udp=<port or 0>`
+and `auth=token|none`, IPv4 LAN addresses; never the token). Python clients
+default to `--hub auto`, which takes the first hub within 10 s that would
+admit them: without a token, a hub that needs none; with one, a hub that
+requires a token and accepts this one (checked with a Hello closed right
+after the Welcome), never an open hub. The phone's Automatic follows the same
+rule with the tokens it holds. An explicit `ws://` URL skips discovery
+(`--no-advertise` keeps a test or scratch hub off mDNS).
+
+### Access control
+
+The hub takes an access token (`--token` or `JBOT_HUB_TOKEN`); every client
+presents it in `Hello.token`, compared in constant time. A missing or wrong
+token closes the connection with `CLOSE_CODE_TOKEN_REJECTED` and a reason;
+clients stop and say so instead of retrying. The UDP channel only accepts
+session tokens from a `Welcome`, so it is covered too. Without a token the
+hub runs open and warns at startup.
+
+`just up` (and `just hub-dev`) create a random token in `hub/var/token`
+(0600, gitignored) on first run and print how each client gets it: `just`
+recipes on the same machine read the file, `just robot-deploy` installs it on
+the JetBot as `~/jbot/hub-token.env` for both systemd units, the dashboard
+takes it from the printed URL's `#token=` fragment (never sent to the server;
+stored in localStorage and removed from the address bar), and the phone keeps
+one per hub in the Keychain, entered in Settings.
+
+Threat model: a classroom or lab Wi-Fi with curious or careless peers. With a
+token, they cannot connect as any role, drive the robot, clear the e-stop,
+impersonate the robot or its commands, or get a configured client to
+auto-join a hub of theirs. Not protected:
+
+- **Anyone who can capture traffic.** There is no TLS: the token, and
+  everything else, travels in clear text on the LAN. Someone sniffing the
+  Wi-Fi reads the token and can then do anything a client can.
+- **Fake hubs that accept any token.** A hub that advertises `auth=token` and
+  welcomes everyone is joined by `--hub auto`, which also hands it the token.
+  Pin the hub's URL (`--hub ws://HOST:8765/sync`) where that matters.
+  Discovery offers the token to every hub that requires one.
+- **Token holders.** Every client with the token is trusted with every role;
+  the token says who may connect, not what they may do.
+- **Open hubs.** Without a token the hub is as open as before.
 
 Wire format: one `jbot.v1.Frame` per WebSocket binary message or UDP datagram
 (`contracts/proto/jbot/v1/sync.proto`).
