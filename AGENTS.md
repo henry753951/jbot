@@ -37,7 +37,8 @@ package you are changing. `docs/architecture.md` explains the design.
 - `just setup` once after cloning
 - `just gen` after any change under `contracts/`
 - `just fmt` to format (ruff, swiftformat, prettier); `just lint` for the fast checks
-- `just check` before every push; CI runs the same thing
+- `just check` before every push; CI runs the same thing, except that it only
+  builds the iOS tests and cannot run them
 - `just up` runs the server side (dashboard build, hub, inference);
   `just robot-dev`, `just robot-sim-phone` and `just robot-sim-camera --images
   DIR` add a simulated robot and phone, found over mDNS

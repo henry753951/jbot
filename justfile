@@ -123,6 +123,11 @@ dashboard-check:
 ios-project:
     cd ios && xcodegen generate --quiet
 
+# Lint and build the app and its tests without running them.
+ios-build-check: ios-project
+    cd ios && swiftformat --lint .
+    cd ios && xcodebuild build-for-testing -project JBot.xcodeproj -scheme JBot -destination "generic/platform=iOS Simulator" ARCHS=arm64 -quiet
+
 # Lint, build the app and run the JBotKit tests on an available iPhone simulator.
 ios-check: ios-project
     #!/usr/bin/env bash
