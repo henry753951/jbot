@@ -8,11 +8,19 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { ChevronDown } from "lucide-react";
 
+import { ControlMode } from "../gen/proto/jbot/v1/control_pb";
 import { topics, useCall, useConnectionState, useTopic } from "../sync";
 import { estopDescription, isEstopped, modeChoices, modePresentation } from "./control";
 import { usePresence } from "./presence";
+import styles from "./ModeControl.module.css";
 
 const ERROR_VISIBLE_MS = 6_000;
+const SHORT_MODE: Partial<Record<ControlMode, string>> = {
+  [ControlMode.UNSPECIFIED]: "Unknown",
+  [ControlMode.AUTONOMOUS]: "Auto",
+  [ControlMode.CALIBRATION]: "Calib.",
+  [ControlMode.ESTOPPED]: "E-stop",
+};
 
 /**
  * The robot's control mode in the top bar, and the switch between Manual and
@@ -52,7 +60,7 @@ export function ModeControl() {
   }
 
   // Without the hub the mode is not known; the presence badge says why.
-  if (connection !== "connected") return null;
+  if (connection !== "connected" || (!presence.robot && !control)) return null;
 
   return (
     <Popover
@@ -91,13 +99,17 @@ export function ModeControl() {
     >
       <Button
         label={`Control mode: ${label}`}
+        tooltip={label + " · 切換控制模式"}
         variant="ghost"
         size="sm"
         isLoading={isPending}
         icon={<StatusDot variant={dotTone} label={label} isPulsing={isPending} />}
         endContent={<Icon icon={ChevronDown} size="sm" />}
       >
-        {label}
+        <span className={styles.full}>{label}</span>
+        <span className={styles.compact}>
+          {SHORT_MODE[control?.mode ?? ControlMode.UNSPECIFIED] ?? label}
+        </span>
       </Button>
     </Popover>
   );

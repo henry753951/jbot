@@ -1,8 +1,21 @@
+import { StatusDot } from "@astryxdesign/core/StatusDot";
+import { useWheelResponse } from "../ui/useWheelResponse";
+import { lazy, Suspense } from "react";
+import { Spinner } from "@astryxdesign/core/Spinner";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 
-import { CalibrationPanel } from "../features/calibration/CalibrationPanel";
 import { DrivePanel } from "../features/drive/DrivePanel";
-import { ParametersPanel } from "../features/parameters/ParametersPanel";
+
+const CalibrationPanel = lazy(() =>
+  import("../features/calibration/CalibrationPanel").then(({ CalibrationPanel }) => ({
+    default: CalibrationPanel,
+  })),
+);
+const ParametersPanel = lazy(() =>
+  import("../features/parameters/ParametersPanel").then(({ ParametersPanel }) => ({
+    default: ParametersPanel,
+  })),
+);
 
 const TABS = [
   { value: "drive", label: "Drive", Panel: DrivePanel },
@@ -19,6 +32,7 @@ interface ControlTabListProps {
 }
 
 export function ControlTabList({ selected, onSelect, panelId }: ControlTabListProps) {
+  const check = useWheelResponse()?.sample.checkCalibration;
   return (
     <TabList
       role="tablist"
@@ -28,10 +42,24 @@ export function ControlTabList({ selected, onSelect, panelId }: ControlTabListPr
         if (tab !== undefined) onSelect(tab.value);
       }}
       layout="fill"
-      hasDivider
+      size="lg"
     >
       {TABS.map(({ value, label }) => (
-        <Tab key={value} value={value} label={label} panelId={panelId} />
+        <Tab
+          key={value}
+          value={value}
+          label={label}
+          panelId={panelId}
+          endContent={
+            value === "calibration" && check ? (
+              <StatusDot
+                variant="warning"
+                label="Check wheel grip and phone mount"
+                tooltip="Check wheel grip and phone mount"
+              />
+            ) : undefined
+          }
+        />
       ))}
     </TabList>
   );
@@ -45,7 +73,11 @@ export function ControlTabPanel({ selected, id }: { selected: ControlTab; id: st
   const { label, Panel } = TABS.find((tab) => tab.value === selected) ?? TABS[0];
   return (
     <div id={id} role="tabpanel" aria-label={label}>
-      <Panel />
+      <Suspense fallback={<Spinner aria-label="Loading controls" />}>
+        <div className="panel-arrival">
+          <Panel />
+        </div>
+      </Suspense>
     </div>
   );
 }

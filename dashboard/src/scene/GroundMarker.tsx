@@ -47,8 +47,6 @@ interface GroundMarkerProps {
   accent: string;
   limited: boolean;
   searching: boolean;
-  /** The flat heading arrow, for the plan view; in perspective the camera glyph shows heading. */
-  showHeading: boolean;
 }
 
 /**
@@ -66,7 +64,6 @@ export const GroundMarker = memo(function GroundMarker({
   accent,
   limited,
   searching,
-  showHeading,
 }: GroundMarkerProps) {
   const { shadow } = useSceneColors();
   const marker = useRef<Group>(null);
@@ -77,7 +74,7 @@ export const GroundMarker = memo(function GroundMarker({
     const metresPerPixel =
       (2 * camera.position.distanceTo(group.parent.position)) /
       (camera.projectionMatrix.elements[5] * size.height);
-    group.scale.setScalar(Math.max(1, metresPerPixel * 64));
+    group.scale.setScalar(Math.max(1, metresPerPixel * 100));
   });
   const passes = useMemo(
     () =>
@@ -107,7 +104,7 @@ export const GroundMarker = memo(function GroundMarker({
               depthWrite={false}
             />
           </mesh>
-          {showHeading && !searching && (
+          {!searching && (
             <mesh renderOrder={3} geometry={heading}>
               <meshBasicMaterial
                 color={accent}

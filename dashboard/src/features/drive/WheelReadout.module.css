@@ -24,6 +24,11 @@
 .fill {
   position: absolute;
   inset-inline: 0;
-  background: var(--color-accent);
-  transition: height var(--duration-fast) linear;
+  background: var(--color-icon-blue);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fill {
+    transition: height var(--duration-fast) linear;
+  }
 }

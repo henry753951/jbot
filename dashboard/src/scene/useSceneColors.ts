@@ -17,6 +17,8 @@ export function useSceneColors() {
       door: token("--color-data-categorical-orange"),
       window: token("--color-data-categorical-cyan"),
       opening: token("--color-data-categorical-green"),
+      route: token("--color-data-categorical-blue"),
+      conflict: token("--color-error"),
       marker: token(dark ? "--color-data-blue-2" : "--color-data-blue-4"),
       limited: token("--color-data-orange-3"),
       searching: token("--color-data-purple-3"),

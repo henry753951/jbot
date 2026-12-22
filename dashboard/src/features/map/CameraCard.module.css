@@ -3,7 +3,7 @@
   justify-self: start;
   z-index: 1;
   display: grid;
-  width: 264px;
+  width: 228px;
   max-width: 100%;
   max-height: 100%;
   min-height: 0;
@@ -16,9 +16,15 @@
 
 /* On a phone the room view is short; the collapsed picture stays a thumbnail
    that leaves the robot in view, and the rates wait for the enlarged card. */
-@media (max-width: 480px) {
+@container (max-width: 540px) {
   .camera:not([data-expanded]) {
-    width: 168px;
+    width: 144px;
+    max-height: 52%;
+  }
+
+  .camera:not([data-expanded]) .header {
+    gap: var(--spacing-1);
+    padding-inline-start: var(--spacing-2);
   }
 
   .camera:not([data-expanded]) .readout > * {
@@ -48,6 +54,8 @@
 .frame {
   display: grid;
   min-height: 0;
+  min-width: 0;
+  width: 100%;
   /* Set from the picture as it is drawn, without a render. */
   aspect-ratio: var(--picture-aspect, 3 / 4);
   /* Expanded in a short room view, the frame is cut short and the picture
@@ -62,12 +70,45 @@
 
 .picture {
   width: 100%;
+  min-width: 0;
   height: 100%;
   min-height: 0;
   font-size: var(--text-supporting-size);
   font-family: var(--font-family-body);
 }
 
+.camera[data-idle]:not([data-expanded]) {
+  width: 216px;
+}
+.camera[data-idle]:not([data-expanded]) .header {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
 .notice {
-  padding: var(--spacing-2) var(--spacing-3) var(--spacing-3);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: 0 var(--spacing-3) var(--spacing-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .camera {
+    animation: cameraEnter 180ms ease-out;
+  }
+  .camera[data-expanded] .card {
+    animation: cameraEnter 200ms ease-out;
+  }
+  @keyframes cameraEnter {
+    from {
+      opacity: 0;
+      transform: translateY(var(--spacing-2)) scale(0.98);
+      transform-origin: bottom left;
+    }
+  }
+}
+
+@container (max-width: 540px) {
+  .camera[data-idle]:not([data-expanded]) {
+    width: fit-content;
+    max-width: 60%;
+  }
 }

@@ -21,8 +21,10 @@ export function LimitSlider({ label, value, onChange, min, max, step, format }: 
   return (
     <VStack gap={1}>
       <HStack justify="between" align="center" aria-hidden>
-        <Text type="label">{label}</Text>
-        <Text type="label" color="secondary" hasTabularNumbers>
+        <Text type="label" color="secondary">
+          {label}
+        </Text>
+        <Text type="label" weight="semibold" hasTabularNumbers>
           {format(value)}
         </Text>
       </HStack>

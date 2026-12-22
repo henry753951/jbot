@@ -17,8 +17,15 @@ interface PanelProps {
 export function Panel({ title, status, children }: PanelProps) {
   const headingId = useId();
   return (
-    <VStack as="section" aria-labelledby={headingId} gap={3} padding={4} height="100%">
-      <HStack justify="between" align="center" gap={2} wrap="wrap">
+    <VStack
+      className={styles.root}
+      as="section"
+      aria-labelledby={headingId}
+      gap={3}
+      padding={4}
+      height="100%"
+    >
+      <HStack className={styles.heading} align="center" gap={3} wrap="wrap">
         <Heading level={2} id={headingId}>
           {title}
         </Heading>

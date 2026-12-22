@@ -1,0 +1,12 @@
+.compact {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .compact {
+    display: inline;
+  }
+  .full {
+    display: none;
+  }
+}

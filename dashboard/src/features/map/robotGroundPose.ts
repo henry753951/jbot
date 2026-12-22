@@ -1,5 +1,6 @@
 import type { Quaternion, Vector3 } from "../../gen/proto/jbot/v1/common_pb";
 import type { PhoneMount } from "../../gen/proto/jbot/v1/spatial_pb";
+import type { CameraPose } from "../../scene/PhoneCamera";
 import type { GroundPose } from "../../scene/RobotMarker";
 import { groundHeading } from "./groundHeading";
 
@@ -22,4 +23,22 @@ export function robotGroundPose(
     z: phone.position.z + forwardM * cos - leftM * sin,
     heading,
   };
+}
+
+// Ignore tracking jitter only for drawing. Compare against the last accepted
+// pose so even motion slower than 6 mm or 0.7 degrees per sample accumulates.
+export function sameDisplayPose(
+  last: CameraPose,
+  { position, orientation }: { position: Vector3; orientation: Quaternion },
+): boolean {
+  const { x, y, z, w } = orientation;
+  const q = last.quaternion;
+  const dot = Math.abs(q.x * x + q.y * y + q.z * z + q.w * w);
+  return (
+    Math.hypot(
+      position.x - last.position.x,
+      position.y - last.position.y,
+      position.z - last.position.z,
+    ) < 0.006 && dot > Math.cos(0.012 / 2) * Math.hypot(x, y, z, w)
+  );
 }

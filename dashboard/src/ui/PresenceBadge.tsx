@@ -1,36 +1,53 @@
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Popover } from "@astryxdesign/core/Popover";
-import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 
 import type { Peer } from "../gen/proto/jbot/v1/hub_pb";
 import { Role } from "../sync";
 import { clientName, roleName, roundTripMs, usePresence } from "./presence";
-import type { PresenceSummary } from "./presence";
-import type { StatusTone } from "./StatusLabel";
+
+import { Icon } from "@astryxdesign/core/Icon";
+import {
+  ChevronDown,
+  Wifi,
+  WifiOff,
+  LoaderCircle,
+  Smartphone,
+  BotOff,
+  Bot,
+  Monitor,
+  Server,
+  KeyRound,
+} from "lucide-react";
 import styles from "./PresenceBadge.module.css";
 
 // The peers that decide whether the robot can move come first.
 const ROLE_ORDER = [Role.ROBOT, Role.PHONE, Role.SERVICE, Role.DASHBOARD, Role.UNSPECIFIED];
 
-const HUB_TONES = {
-  connected: "success",
-  connecting: "warning",
-  disconnected: "error",
-  rejected: "error",
-} as const satisfies Record<PresenceSummary["hub"], StatusTone>;
-
 function PeerRow({ peer }: { peer: Peer }) {
   const roundTrip = roundTripMs(peer);
   return (
     <HStack gap={2} align="center">
-      <StatusDot variant="success" label="Online" />
+      <Icon
+        size="sm"
+        icon={
+          peer.role === Role.ROBOT
+            ? Bot
+            : peer.role === Role.PHONE
+              ? Smartphone
+              : peer.role === Role.DASHBOARD
+                ? Monitor
+                : Server
+        }
+      />
       <Text type="label">{roleName(peer.role)}</Text>
       <span className={styles.name}>
         <Text type="supporting" color="secondary" maxLines={1}>
-          {clientName(peer)}
+          {clientName(peer).toLowerCase() === roleName(peer.role).toLowerCase()
+            ? "Online"
+            : clientName(peer)}
         </Text>
       </span>
       <Text type="supporting" color="secondary" hasTabularNumbers>
@@ -43,29 +60,32 @@ function PeerRow({ peer }: { peer: Peer }) {
 function MissingRow({ role }: { role: string }) {
   return (
     <HStack gap={2} align="center">
-      <StatusDot variant="error" label="Offline" />
+      <Icon size="sm" icon={role === "Robot" ? BotOff : Smartphone} />
       <Text type="label">{role}</Text>
       <span className={styles.name}>
         <Text type="supporting" color="secondary">
-          offline
+          Offline
         </Text>
       </span>
     </HStack>
   );
 }
 
-/**
- * Hub, robot and phone at a glance: three dots and the one state that matters
- * most, with everyone on the hub and their round trip behind a click.
- */
 export function PresenceBadge() {
   const { hub, robot, phone, peers, label } = usePresence();
   const isConnected = hub === "connected";
-  const dots: { name: string; tone: StatusTone }[] = [
-    { name: "Hub", tone: HUB_TONES[hub] },
-    { name: "Robot", tone: !isConnected ? "neutral" : robot === undefined ? "error" : "success" },
-    { name: "Phone", tone: !isConnected ? "neutral" : phone === undefined ? "warning" : "success" },
-  ];
+  const symbol =
+    hub === "rejected"
+      ? KeyRound
+      : hub === "connecting"
+        ? LoaderCircle
+        : !isConnected
+          ? WifiOff
+          : !robot && peers.length > 0
+            ? BotOff
+            : robot && !phone
+              ? Smartphone
+              : Wifi;
 
   return (
     <Popover
@@ -88,28 +108,27 @@ export function PresenceBadge() {
             </VStack>
           )}
           <Text type="supporting" color="secondary">
-            {isConnected
-              ? "Round trip is each client's best time sync with the hub."
-              : "The dashboard retries on its own. Until then the robot's watchdog keeps the motors stopped."}
+            {hub === "rejected"
+              ? "Enter your access token to connect."
+              : isConnected
+                ? "Times show the best round trip to the hub."
+                : "Reconnecting automatically. Drive controls are unavailable."}
           </Text>
         </VStack>
       }
     >
-      <Button label={`${label}. Show connected clients`} variant="ghost" size="sm">
-        <span className={styles.trigger} data-alarm={robot === undefined}>
-          <span className={styles.dots} aria-hidden>
-            {dots.map((dot) => (
-              <StatusDot
-                key={dot.name}
-                variant={dot.tone}
-                label={dot.name}
-                isPulsing={dot.name === "Hub" && hub === "connecting"}
-              />
-            ))}
+      <Button
+        label={`${label}. Show connected clients`}
+        variant="secondary"
+        size="md"
+        tooltip={label + " · 查看連線裝置與延遲"}
+      >
+        <span className={styles.trigger} role="status">
+          <span className={styles.summary} key={label}>
+            <Icon icon={symbol} size="sm" />
+            <span className={styles.label}>{label}</span>
           </span>
-          <span role="status" className={robot === undefined ? styles.alarm : styles.quiet}>
-            {label}
-          </span>
+          <Icon icon={ChevronDown} size="sm" />
         </span>
       </Button>
     </Popover>

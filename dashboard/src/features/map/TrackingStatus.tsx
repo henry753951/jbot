@@ -1,5 +1,6 @@
 import { TrackingState } from "../../gen/proto/jbot/v1/spatial_pb";
-import { topics, useConnectionState, useTopicSelector } from "../../sync";
+import { topics, useTopicSelector } from "../../sync";
+import { usePresence } from "../../ui/presence";
 import { StatusLabel } from "../../ui/StatusLabel";
 import type { StatusTone } from "../../ui/StatusLabel";
 
@@ -32,7 +33,7 @@ const PRESENTATION: Record<TrackingState, { label: string; tone: StatusTone; too
 };
 
 const NO_POSE = {
-  label: "No phone pose",
+  label: "Position unavailable",
   tone: "neutral",
   tooltip: "The phone app is not sending its position.",
 } as const;
@@ -40,24 +41,25 @@ const NO_POSE = {
 const STALE = {
   label: "Last known position",
   tone: "neutral",
-  tooltip: "Not connected to the hub: the room view shows where the phone was last seen.",
+  tooltip: "The room view shows where the phone was last seen.",
 } as const;
 
 /** How sure the phone is of where it is; re-renders only when that changes. */
 export function TrackingStatus() {
   const tracking = useTopicSelector(topics.spatialPhonePose, (sample) => sample?.tracking);
-  const isConnected = useConnectionState() === "connected";
-  const { label, tone, tooltip } = !isConnected
-    ? STALE
-    : tracking === undefined
-      ? NO_POSE
-      : PRESENTATION[tracking];
+  const isLive = usePresence().phone !== undefined;
+  const { label, tone, tooltip } =
+    !isLive && tracking !== undefined
+      ? STALE
+      : tracking === undefined
+        ? NO_POSE
+        : PRESENTATION[tracking];
   return (
     <StatusLabel
       label={label}
       tone={tone}
       tooltip={tooltip}
-      isPulsing={isConnected && tracking === TrackingState.RELOCALIZING}
+      isPulsing={isLive && tracking === TrackingState.RELOCALIZING}
     />
   );
 }

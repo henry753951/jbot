@@ -1,10 +1,10 @@
 import { create } from "@bufbuild/protobuf";
-import { Euler, Quaternion } from "three";
+import { Euler, Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { QuaternionSchema, Vector3Schema } from "../../gen/proto/jbot/v1/common_pb";
 import { PhoneMountSchema } from "../../gen/proto/jbot/v1/spatial_pb";
-import { robotGroundPose } from "./robotGroundPose";
+import { robotGroundPose, sameDisplayPose } from "./robotGroundPose";
 
 function phoneAt(x: number, z: number, yaw: number) {
   const { x: qx, y: qy, z: qz, w } = new Quaternion().setFromEuler(new Euler(-0.3, yaw, 0, "YXZ"));
@@ -52,4 +52,17 @@ describe("robotGroundPose", () => {
     expect(pose.x).toBeCloseTo(0);
     expect(pose.z).toBeCloseTo(0);
   });
+});
+
+it("filters pose jitter but accepts accumulated translation, yaw and height changes", () => {
+  const last = {
+    position: new Vector3(0, 0.2, 0),
+    quaternion: new Quaternion().setFromEuler(new Euler(-0.3, 0, 0, "YXZ")),
+  };
+  expect(sameDisplayPose(last, phoneAt(0.001, 0, 0.002))).toBe(true);
+  expect(sameDisplayPose(last, phoneAt(0.007, 0, 0))).toBe(false);
+  expect(sameDisplayPose(last, phoneAt(0, 0, 0.02))).toBe(false);
+  const lifted = phoneAt(0, 0, 0);
+  lifted.position.y += 0.01;
+  expect(sameDisplayPose(last, lifted)).toBe(false);
 });

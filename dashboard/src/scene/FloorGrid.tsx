@@ -30,7 +30,7 @@ const fragmentShader = `
     vec2 center = cameraPosition.xz - back * altitude / max(0.45, viewMatrix[1][2]);
     float range = max(3., altitude * 1.25);
     float fade = 1. - smoothstep(range * 0.32, range, distance(floorXZ, center));
-    float strength = max(0.14 * grid(floorXZ * 4., 0.8), 0.34 * grid(floorXZ, 1.1));
+    float strength = max(0.095 * grid(floorXZ * 4., 0.8), 0.26 * grid(floorXZ, 1.1));
     gl_FragColor = vec4(ink, strength * fade);
     #include <colorspace_fragment>
   }

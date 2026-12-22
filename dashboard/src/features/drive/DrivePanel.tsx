@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
+import { Divider } from "@astryxdesign/core/Divider";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { InfoTip } from "@astryxdesign/core/InfoTip";
 import { Text } from "@astryxdesign/core/Text";
@@ -8,7 +10,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { topics, useConnectionState, useTopic } from "../../sync";
 import { driveAvailability } from "../../ui/control";
 import { usePresence } from "../../ui/presence";
-import { Joystick } from "./Joystick";
+import { InactivePad, Joystick } from "./Joystick";
 import { LimitSlider } from "./LimitSlider";
 import { stickTwist } from "./stick";
 import type { SpeedLimits, Stick } from "./stick";
@@ -19,7 +21,8 @@ const DEFAULT_LIMITS: SpeedLimits = { linearMps: 0.2, angularRps: 1.5 };
 
 export function DrivePanel() {
   const connection = useConnectionState();
-  const blocked = driveAvailability(useTopic(topics.controlState), usePresence());
+  const presence = usePresence();
+  const blocked = driveAvailability(useTopic(topics.controlState), presence);
   const [limits, setLimits] = useState(DEFAULT_LIMITS);
   // The stick moves at pointer rate; only holding it or letting go renders.
   // Losing the right to drive unmounts the pad, which lets go.
@@ -36,8 +39,9 @@ export function DrivePanel() {
       <VStack padding={4}>
         <EmptyState
           isCompact
-          title="Not connected to the hub"
-          description="Driving comes back when the dashboard reconnects. Until then the robot's watchdog keeps the motors stopped."
+          icon={<InactivePad disconnected />}
+          title={connection === "connecting" ? "Connecting to hub" : "Hub disconnected"}
+          description="Driving will be available once JetBot connects in Manual mode."
         />
       </VStack>
     );
@@ -46,7 +50,12 @@ export function DrivePanel() {
   return (
     <VStack padding={4} gap={5}>
       {blocked !== null ? (
-        <EmptyState isCompact title={blocked.title} description={blocked.description} />
+        <EmptyState
+          isCompact
+          icon={<InactivePad disconnected={presence.robot === undefined} />}
+          title={blocked.title}
+          description={blocked.description}
+        />
       ) : (
         <VStack gap={2} align="center">
           <Joystick
@@ -56,17 +65,19 @@ export function DrivePanel() {
             }}
           />
           <HStack gap={1} align="center">
-            <Text type="supporting">Hold and drag to drive</Text>
+            <Text type="supporting">{isHeld ? "Release to stop" : "Hold and drag to drive"}</Text>
             <InfoTip
               label="Keyboard driving"
-              content="Click or tab to the pad, then hold W A S D or the arrow keys. Keys only drive while the pad has focus; letting go or leaving the pad stops the robot."
+              content="Focus the pad and hold WASD or the arrow keys. Release the keys or move focus away to stop."
             />
           </HStack>
         </VStack>
       )}
-      <VStack gap={3}>
+      <Divider />
+      <VStack gap={4}>
+        <Heading level={3}>Speed limits</Heading>
         <LimitSlider
-          label="Top speed"
+          label="Travel speed"
           value={limits.linearMps}
           onChange={(linearMps) => setLimits({ ...limits, linearMps })}
           min={0.05}
@@ -75,7 +86,7 @@ export function DrivePanel() {
           format={(value) => `${value.toFixed(2)} m/s`}
         />
         <LimitSlider
-          label="Top turn rate"
+          label="Turn rate"
           value={limits.angularRps}
           onChange={(angularRps) => setLimits({ ...limits, angularRps })}
           min={0.25}

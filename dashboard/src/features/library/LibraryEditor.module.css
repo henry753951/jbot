@@ -1,0 +1,67 @@
+.editor {
+  flex: 1;
+  display: grid;
+  grid-template-rows: minmax(360px, 1fr);
+  grid-template-columns: minmax(0, 1fr) 320px;
+  min-height: 0;
+  overflow: auto;
+  background: var(--color-background-surface);
+}
+.workspace,
+.inspector {
+  min-width: 0;
+  padding: var(--spacing-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+.workspace {
+  min-height: 360px;
+  background: var(--color-background-muted);
+}
+.toolbar {
+  align-self: center;
+  max-width: 100%;
+  background: var(--color-background-card);
+  border-radius: var(--radius-container);
+  border: var(--border-width) solid var(--color-border);
+  box-shadow: var(--shadow-med);
+}
+.divider {
+  height: var(--spacing-4);
+  border-inline-start: var(--border-width) solid var(--color-border);
+}
+.plan {
+  flex: 1;
+  min-height: 0;
+}
+.hint {
+  text-align: center;
+}
+.inspector {
+  overflow: auto;
+  background: var(--color-background-card);
+  border-inline-start: var(--border-width) solid var(--color-border);
+}
+.dimensions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-2);
+}
+.footer {
+  margin-top: auto;
+  padding-top: var(--spacing-4);
+  border-top: var(--border-width) solid var(--color-border);
+}
+@media (max-width: 768px) {
+  .editor {
+    display: block;
+  }
+  .workspace {
+    height: 54svh;
+    padding: var(--spacing-3) var(--spacing-2);
+  }
+  .inspector {
+    border-inline-start: none;
+  }
+}

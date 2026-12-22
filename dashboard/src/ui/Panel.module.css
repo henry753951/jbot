@@ -2,3 +2,19 @@
   flex: 1;
   min-height: 0;
 }
+
+.root {
+  min-height: 0;
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .root {
+    padding: 0;
+    gap: 0;
+  }
+  .heading {
+    padding: var(--spacing-2) var(--spacing-3);
+    justify-content: space-between;
+  }
+}

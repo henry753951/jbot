@@ -2,11 +2,20 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { Toolbar } from "@astryxdesign/core/Toolbar";
-import { Footprints, Image, LocateFixed, Map as MapIcon, Scan } from "lucide-react";
+import { Route, Layers, LocateFixed, Scan } from "lucide-react";
+import { Popover } from "@astryxdesign/core/Popover";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { lazy, Suspense } from "react";
+import { Spinner } from "@astryxdesign/core/Spinner";
 
 import type { CameraView } from "./framing";
 
-interface SceneControlsProps {
+const MapLayers = lazy(() => import("./MapLayers"));
+
+export interface SceneControlsProps {
+  editing: boolean;
+  onEdit: (active: boolean) => void;
+  hasRoom: boolean;
   view: CameraView;
   onView: (view: CameraView) => void;
   follow: boolean;
@@ -14,6 +23,8 @@ interface SceneControlsProps {
   canFollow: boolean;
   showFootprint: boolean;
   onShowFootprint: (show: boolean) => void;
+  showSurface: boolean;
+  onShowSurface: (show: boolean) => void;
   showPicture: boolean;
   onShowPicture: (show: boolean) => void;
   onReset: () => void;
@@ -21,6 +32,9 @@ interface SceneControlsProps {
 
 /** View controls floating in the corner of the room view. */
 export function SceneControls({
+  editing,
+  onEdit,
+  hasRoom,
   view,
   onView,
   follow,
@@ -28,27 +42,28 @@ export function SceneControls({
   canFollow,
   showFootprint,
   onShowFootprint,
+  showSurface,
+  onShowSurface,
   showPicture,
   onShowPicture,
   onReset,
 }: SceneControlsProps) {
-  const isTop = view === "top";
   return (
     <Toolbar
       label="Room view"
-      orientation="vertical"
+      orientation="horizontal"
       gap={1}
       startContent={
         <>
-          <ToggleButton
-            label="Top-down view"
-            icon={<Icon icon={MapIcon} />}
-            isIconOnly
+          <SegmentedControl
+            label="View"
             size="sm"
-            elevation="low"
-            isPressed={isTop}
-            onPressedChange={(isPressed) => onView(isPressed ? "top" : "orbit")}
-          />
+            value={view}
+            onChange={(v) => onView(v === "top" ? "top" : "orbit")}
+          >
+            <SegmentedControlItem value="orbit" label="3D" />
+            <SegmentedControlItem value="top" label="2D" />
+          </SegmentedControl>
           <ToggleButton
             label="Follow robot"
             tooltip={
@@ -59,36 +74,50 @@ export function SceneControls({
             icon={<Icon icon={LocateFixed} />}
             isIconOnly
             size="sm"
-            elevation="low"
             isPressed={follow}
             onPressedChange={onFollow}
             isDisabled={!follow && !canFollow}
           />
+          <Popover
+            label="Map layers"
+            placement="below"
+            alignment="end"
+            width={260}
+            content={
+              <Suspense fallback={<Spinner size="sm" aria-label="Loading layers" />}>
+                <MapLayers
+                  {...{
+                    showPicture,
+                    onShowPicture,
+                    showFootprint,
+                    onShowFootprint,
+                    showSurface,
+                    onShowSurface,
+                  }}
+                />
+              </Suspense>
+            }
+          >
+            <IconButton
+              label="Map layers"
+              icon={<Icon icon={Layers} />}
+              size="sm"
+              tooltip="Map layers"
+            />
+          </Popover>
           <ToggleButton
-            label="Camera floor footprint"
-            tooltip="Where the camera's view meets the floor"
-            icon={<Icon icon={Footprints} />}
-            isIconOnly
+            label="Plan route"
+            tooltip="Plan a route on the floor"
+            icon={<Icon icon={Route} />}
             size="sm"
-            elevation="low"
-            isPressed={showFootprint}
-            onPressedChange={onShowFootprint}
-          />
-          <ToggleButton
-            label="Camera picture"
-            tooltip="Camera picture and detections"
-            icon={<Icon icon={Image} />}
-            isIconOnly
-            size="sm"
-            elevation="low"
-            isPressed={showPicture}
-            onPressedChange={onShowPicture}
+            isPressed={editing}
+            onPressedChange={onEdit}
+            isDisabled={!hasRoom}
           />
           <IconButton
             label="Frame the room"
             icon={<Icon icon={Scan} />}
             size="sm"
-            elevation="low"
             onClick={onReset}
             tooltip="Frame the room"
           />

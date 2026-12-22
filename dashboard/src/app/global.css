@@ -4,3 +4,15 @@
 
 @import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes panel-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(var(--spacing-2));
+    }
+  }
+  .panel-arrival {
+    animation: panel-arrive 190ms ease-out;
+  }
+}

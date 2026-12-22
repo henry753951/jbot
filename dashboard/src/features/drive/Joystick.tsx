@@ -1,9 +1,20 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 
+import { ChevronUp, LockKeyhole, Unplug } from "lucide-react";
+
 import { driveKeyFor, keysStick, pointerStick } from "./stick";
 import type { DriveKey, Stick } from "./stick";
 import styles from "./Joystick.module.css";
+
+export function InactivePad({ disconnected = false }: { disconnected?: boolean }) {
+  const Icon = disconnected ? Unplug : LockKeyhole;
+  return (
+    <div className={styles.inactive} aria-hidden>
+      <Icon size={22} strokeWidth={1.75} />
+    </div>
+  );
+}
 
 interface JoystickProps {
   /** Every move of the stick, null when let go; also null on unmount. */
@@ -118,6 +129,15 @@ export function Joystick({ onChange }: JoystickProps) {
       onBlur={release}
       onContextMenu={(event) => event.preventDefault()}
     >
+      {[0, 90, 180, 270].map((angle) => (
+        <ChevronUp
+          key={angle}
+          aria-hidden
+          className={styles.direction}
+          size={20}
+          style={{ rotate: String(angle) + "deg" }}
+        />
+      ))}
       <div ref={knob} className={styles.knob} />
     </div>
   );

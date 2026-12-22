@@ -25,34 +25,39 @@ needs a shared home, not a lint exception.
 
 ## Use what exists
 
-| Need                                        | Use                                                                                                                            |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Latest value of a state or stream topic     | `useTopic(topics.x)` in `src/sync`                                                                                             |
-| One derived value, re-render on change only | `useTopicSelector(topics.x, select, { isEqual })` in `src/sync`                                                                |
-| Every sample, without rendering (refs, 3D)  | `useTopicListener(topics.x, listener, { isSubscribed })` in `src/sync`                                                         |
-| Publish on a state or stream topic          | `usePublish(topics.x)` in `src/sync`                                                                                           |
-| Call a command topic, await its reply       | `useCall(topics.x)` in `src/sync`; rejects `CallError`                                                                         |
-| Hub time (scheduling, timestamps)           | `useHubClock()` in `src/sync`; `unixMsToNs`/`unixNsToMs`                                                                       |
-| Hub connection state                        | `useConnectionState()` in `src/sync`; `"rejected"` while the hub refuses the access token                                      |
-| Access token: read, change                  | `takeAccessToken` (fragment, then localStorage) in `src/sync/accessToken`; `useAccessToken()`; `AccessTokenPrompt` in `src/ui` |
-| Status dot plus text                        | `StatusLabel` in `src/ui`                                                                                                      |
-| Hub, robot and phone online, peer list      | `PresenceBadge`; `usePresence()` / `summarisePresence` in `src/ui`                                                             |
-| Robot's control mode, switch it             | `ModeControl` in `src/ui` (top bar)                                                                                            |
-| Why driving or calibrating is blocked now   | `driveAvailability`, `calibrationAvailability` in `src/ui/control`                                                             |
-| E-stop: engage (also Esc), show, release    | `StopButton` in `src/ui`; `engageEstop`, `releaseEstop` in `estop`                                                             |
-| Titled region of the page                   | `Panel` in `src/ui`                                                                                                            |
-| Labelled number with fixed precision        | `NumericField` in `src/ui`; `status` for feedback                                                                              |
-| Distance-faded floor grid                   | `FloorGrid` in `src/scene`                                                                                                     |
-| JetBot, tracking ring, heading and trail    | `RobotMarker` (`GroundPose`) in `src/scene`                                                                                    |
-| Phone camera glyph and floor footprint      | `PhoneCamera` (`CameraPose`) in `src/scene`                                                                                    |
-| View pyramid corners, edges, floor section  | `viewRectangle`, `viewEdges`, `floorSection` in `src/scene/frustum`                                                            |
-| Camera picture on the view's far face       | `PhoneCamera` `picture` (`FacePicture`); `uprightTurns`, `farFaceUvs` in `src/scene/picture`                                   |
-| Decoded camera frames, one decode for all   | `useCameraPicture(isShown)` (`CameraPicture`) in `features/map`                                                                |
-| Results matched to frames, box placement    | `pictureWithDetections`, `containRect`, `boxRect`, `labelRect` in `map/detectionOverlay`                                       |
-| Edit `perception/config`, server available  | `editedConfig`, `effectiveConfig`, `inferenceService` in `features/map/perceptionConfig`                                       |
-| Hover, tap and keyboard picking             | `OrientedBox`, `PickTarget`, `pickNearest` in `src/scene/picking`                                                              |
-| Cutaway room and objects                    | `RoomLayout` in `src/scene`                                                                                                    |
-| Theme colors and object categories          | `useSceneColors()`, `SURFACE_COLOR`, `objectGroup()`                                                                           |
+| Need                                         | Use                                                                                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Latest value of a state or stream topic      | `useTopic(topics.x)` in `src/sync`                                                                                             |
+| One derived value, re-render on change only  | `useTopicSelector(topics.x, select, { isEqual })` in `src/sync`                                                                |
+| Robot activity across control tabs           | `RobotActivity` and `robotActivity` in `src/app`, combining mode, calibration and applied wheel output                         |
+| Live wheel trim and calibration advice       | `useWheelResponse` in `src/ui` expires observations from earlier sessions                                                      |
+| Every sample, without rendering (refs, 3D)   | `useTopicListener(topics.x, listener, { isSubscribed })` in `src/sync`                                                         |
+| Publish on a state or stream topic           | `usePublish(topics.x)` in `src/sync`                                                                                           |
+| Call a command topic, await its reply        | `useCall(topics.x)` in `src/sync`; rejects `CallError`                                                                         |
+| Hub time (scheduling, timestamps)            | `useHubClock()` in `src/sync`; `unixMsToNs`/`unixNsToMs`                                                                       |
+| Hub connection state                         | `useConnectionState()` in `src/sync`; `"rejected"` while the hub refuses the access token                                      |
+| Access token: read, change                   | `takeAccessToken` (fragment, then localStorage) in `src/sync/accessToken`; `useAccessToken()`; `AccessTokenPrompt` in `src/ui` |
+| Status dot plus text                         | `StatusLabel` in `src/ui`                                                                                                      |
+| Hub, robot and phone online, peer list       | `PresenceBadge`; `usePresence()` / `summarisePresence` in `src/ui`                                                             |
+| Robot's control mode, switch it              | `ModeControl` in `src/ui` (top bar)                                                                                            |
+| Why driving or calibrating is blocked now    | `driveAvailability`, `calibrationAvailability` in `src/ui/control`                                                             |
+| E-stop: engage (also Esc), show, release     | `StopButton` in `src/ui`; `engageEstop`, `releaseEstop` in `estop`                                                             |
+| Titled region of the page                    | `Panel` in `src/ui`                                                                                                            |
+| Labelled number with fixed precision         | `NumericField` in `src/ui`; `status` for feedback                                                                              |
+| Saved floor plans and shared map coordinates | `SemanticPlan`, `planItems`, `planBounds` and `planViewBox` in `src/scene`                                                     |
+| Distance-faded floor grid                    | `FloorGrid` in `src/scene`                                                                                                     |
+| JetBot, tracking ring, heading and trail     | `RobotMarker` (`GroundPose`) in `src/scene`                                                                                    |
+| Phone camera glyph and floor footprint       | `PhoneCamera` (`CameraPose`) in `src/scene`                                                                                    |
+| View pyramid corners, edges, floor section   | `viewRectangle`, `viewEdges`, `floorSection` in `src/scene/frustum`                                                            |
+| Camera picture on the view's far face        | `PhoneCamera` `picture` (`FacePicture`); `uprightTurns`, `farFaceUvs` in `src/scene/picture`                                   |
+| Decoded camera frames, one decode for all    | `useCameraPicture(isShown)` (`CameraPicture`) in `features/map`                                                                |
+| Results matched to frames, box placement     | `pictureWithDetections`, `containRect`, `boxRect`, `labelRect` in `map/detectionOverlay`                                       |
+| Edit `perception/config`, server available   | `editedConfig`, `effectiveConfig`, `inferenceService` in `features/map/perceptionConfig`                                       |
+| Hover, tap and keyboard picking              | `OrientedBox`, `PickTarget`, `pickNearest` in `src/scene/picking`                                                              |
+| Route preview and voxel overlap              | `planner`, `RouteLayer`, `assessRoute` and `LiveSurface` in `features/map`                                                     |
+| Interactive search simulation                | `SearchPresentation` in `features/search`, via App top bar or `?presentation=search`, keeping the live e-stop                  |
+| Cutaway room and objects                     | `RoomLayout` in `src/scene`                                                                                                    |
+| Theme colors and object categories           | `useSceneColors()`, `SURFACE_COLOR`, `objectGroup()`                                                                           |
 
 ## UI rules
 

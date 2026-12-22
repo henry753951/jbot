@@ -60,7 +60,13 @@ export function editedConfig(
   change: Partial<
     Pick<
       PerceptionConfig,
-      "backend" | "model" | "confidenceThreshold" | "maxFps" | "frameMaxSide" | "frameQuality"
+      | "backend"
+      | "model"
+      | "confidenceThreshold"
+      | "maxFps"
+      | "onDeviceMaxFps"
+      | "frameMaxSide"
+      | "frameQuality"
     >
   >,
 ): MessageInitShape<typeof PerceptionConfigSchema> {
@@ -88,7 +94,10 @@ export function effectiveConfig(config: PerceptionConfig | undefined) {
     model: config?.model ?? "",
     confidence: positiveOr(config?.confidenceThreshold, DEFAULT_CONFIDENCE),
     /** Zero: as fast as frames arrive. */
-    maxFps: config?.maxFps ?? 0,
+    maxFps:
+      config?.backend === InferenceBackend.ON_DEVICE
+        ? Math.min(config.onDeviceMaxFps || 20, 30)
+        : Math.min(config?.maxFps ?? 0, 15),
     frameMaxSide: positiveOr(config?.frameMaxSide, DEFAULT_FRAME_MAX_SIDE),
   };
 }
@@ -142,7 +151,7 @@ export function pictureNotice({
       };
     case "on-device":
       return {
-        title: "No picture with on-device detection",
+        title: "Video off · on-device",
         description: "The phone sends its picture only while detection runs on the server.",
       };
     case "server":

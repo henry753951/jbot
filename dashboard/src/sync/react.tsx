@@ -42,8 +42,7 @@ export function useTopic<T extends PublishTopic>(topic: T): MessageShape<T["sche
  * the selection changes by `isEqual`. Selects from undefined until the first
  * message. With `isSubscribed` false the hub is not asked for the topic, so a
  * high-rate stream costs nothing until needed; whatever already arrived is
- * still selected. The hub keeps sending once subscribed: the protocol has no
- * unsubscribe.
+ * still selected. Streams stop when the last listener leaves.
  */
 export function useTopicSelector<T extends PublishTopic, Selected>(
   topic: T,
@@ -76,15 +75,17 @@ interface SelectorOptions<Selected> {
 
 /**
  * Calls `listener` with every new message on `topic`, and once on mount with
- * the newest one if any, without rendering. For per-sample consumers such as
+ * the newest one if any (unless replayLatest is false), without rendering. For per-sample consumers such as
  * the 3D scene, which apply values imperatively. With `isSubscribed` false
- * nothing is delivered and the hub is not asked for the topic; as with
- * `useTopicSelector`, once asked it keeps sending for the connection.
+ * nothing is delivered and the hub is not asked for the topic.
  */
 export function useTopicListener<T extends PublishTopic>(
   topic: T,
   listener: (message: MessageShape<T["schema"]>) => void,
-  { isSubscribed = true }: { isSubscribed?: boolean } = {},
+  {
+    isSubscribed = true,
+    replayLatest = true,
+  }: { isSubscribed?: boolean; replayLatest?: boolean } = {},
 ): void {
   const client = useSyncClient();
   const onMessage = useEffectEvent(listener);
@@ -94,9 +95,9 @@ export function useTopicListener<T extends PublishTopic>(
       const message = client.latest(topic);
       if (message !== undefined) onMessage(message);
     };
-    deliver();
+    if (replayLatest) deliver();
     return client.subscribe(topic, deliver);
-  }, [client, topic, isSubscribed]);
+  }, [client, topic, isSubscribed, replayLatest]);
 }
 
 /** Returns a stable function that publishes on `topic` and reports whether it was sent. */

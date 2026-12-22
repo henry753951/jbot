@@ -29,10 +29,15 @@ function Furniture({ objects }: Pick<RoomLayoutProps, "objects">) {
           new Color(colors.wall),
           0.36,
         );
-        const body = new RoundedBoxGeometry(x, y, z, 2, 0.055)
-          .applyQuaternion(quaternion)
-          .translate(...position.toArray());
-        parts.push(paint(body, tint));
+        // Bake the contact shading in local space so it costs no extra render pass.
+        const body = paint(new RoundedBoxGeometry(x, y, z, 1, 0.045), tint);
+        const vertices = body.getAttribute("position");
+        const color = body.getAttribute("color");
+        for (let i = 0; i < vertices.count; i++) {
+          const light = 0.8 + (0.4 * vertices.getY(i)) / y;
+          color.setXYZ(i, tint.r * light, tint.g * light, tint.b * light);
+        }
+        parts.push(body.applyQuaternion(quaternion).translate(...position.toArray()));
       }
       return batch(parts);
     }, [objects, colors]),

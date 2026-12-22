@@ -50,7 +50,7 @@ function describeClient(sender: Sender): string {
 function robotOffline(action: string): Blocked {
   return {
     title: "Robot offline",
-    description: `The robot agent is not connected to the hub, so ${action}.`,
+    description: `Connect JetBot to this hub to ${action}.`,
   };
 }
 
@@ -63,7 +63,7 @@ export function driveAvailability(
   state: ControlState | undefined,
   presence: PresenceSummary,
 ): Blocked | null {
-  if (presence.robot === undefined) return robotOffline("nothing would drive");
+  if (presence.robot === undefined) return robotOffline("enable manual driving");
   switch (state?.mode) {
     case ControlMode.MANUAL:
       return null;
@@ -75,7 +75,7 @@ export function driveAvailability(
     case ControlMode.CALIBRATION:
       return {
         title: "Calibration is driving",
-        description: "Cancel it on the Calibrate tab, or stop the robot, to take over.",
+        description: "Cancel the run in Calibrate to take over.",
       };
     case ControlMode.AUTONOMOUS: {
       const pilot = state.pilot;
@@ -85,11 +85,11 @@ export function driveAvailability(
       return isPilotOnline
         ? {
             title: `Pilot ${name} is driving`,
-            description: "Autonomous mode. Switch to Manual in the top bar to drive from here.",
+            description: "Switch to Manual in the top bar to take over.",
           }
         : {
             title: `Pilot ${name} is offline`,
-            description: "Autonomous mode, so nothing drives. Switch to Manual in the top bar.",
+            description: "Switch to Manual in the top bar to drive.",
           };
     }
     default:
@@ -102,7 +102,7 @@ export function calibrationAvailability(
   state: ControlState | undefined,
   presence: PresenceSummary,
 ): Blocked | null {
-  if (presence.robot === undefined) return robotOffline("it cannot calibrate");
+  if (presence.robot === undefined) return robotOffline("start calibration");
   if (state !== undefined && isEstopped(state)) {
     return {
       title: "E-stop engaged",

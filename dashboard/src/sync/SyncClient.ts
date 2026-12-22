@@ -165,8 +165,7 @@ export class SyncClient {
   }
 
   /**
-   * Calls `onChange` whenever `latest(topic)` changes. The hub subscription
-   * itself outlives the listener: the protocol has no unsubscribe.
+   * Calls `onChange` whenever `latest(topic)` changes. Only state subscriptions outlive listeners.
    */
   subscribe(topic: PublishTopic, onChange: () => void): () => void {
     const entry = this.#entry(topic);
@@ -175,7 +174,15 @@ export class SyncClient {
       entry.isSubscribed = true;
       if (this.#state === "connected") this.#sendSubscribe([topic.name]);
     }
-    return () => entry.listeners.delete(onChange);
+    return () => {
+      if (!entry.listeners.delete(onChange) || entry.listeners.size || topic.kind !== "stream")
+        return;
+      entry.isSubscribed = false;
+      entry.latest = undefined;
+      if (this.#state === "connected") {
+        this.#send({ body: { case: "subscribe", value: { removeStreams: [topic.name] } } });
+      }
+    };
   }
 
   /**
@@ -292,7 +299,7 @@ export class SyncClient {
       case "publish": {
         const { topic, seq, payload } = body.value;
         const entry = this.#topics.get(topic);
-        if (entry === undefined || seq <= entry.lastReceivedSeq) return;
+        if (!entry?.isSubscribed || seq <= entry.lastReceivedSeq) return;
         entry.lastReceivedSeq = seq;
         this.#update(entry, fromBinary(entry.topic.schema, payload));
         return;

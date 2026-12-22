@@ -1,34 +1,25 @@
-.trigger {
-  display: inline-flex;
+.trigger,
+.summary {
+  display: flex;
   align-items: center;
   gap: var(--spacing-2);
 }
-
-/* Hub, robot, phone: a fixed order so each dot keeps its place. */
-.dots {
-  display: inline-flex;
-  gap: var(--spacing-1);
+.summary {
+  color: var(--color-text-primary);
 }
-
+.trigger {
+  color: var(--color-text-secondary);
+}
 .name {
   flex: 1;
   min-width: 0;
 }
-
-/* Nothing drives without the robot, so its absence is the one state here
-   worth colouring beyond the dots. */
-.alarm {
-  color: var(--color-text-error);
-}
-
-/* On a phone the dots carry the all-clear alone; anything that stops driving
-   is said in words instead. */
-@media (max-width: 480px) {
-  .trigger[data-alarm="true"] .dots {
+@media (max-width: 680px) {
+  .trigger > :last-child {
     display: none;
   }
-
-  .quiet {
+  /* Keep connection changes available to the live region on small screens. */
+  .label {
     position: absolute;
     width: 1px;
     height: 1px;

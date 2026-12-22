@@ -26,13 +26,12 @@ interface RobotMarkerProps {
   target: RefObject<GroundPose | null>;
   level: number;
   tracking: TrackingState;
-  showHeading: boolean;
 }
 
 /** Further than this between samples is a relocalization, not motion: jump instead of gliding. */
 const JUMP_M = 0.6;
 
-export function RobotMarker({ robot, target, level, tracking, showHeading }: RobotMarkerProps) {
+export function RobotMarker({ robot, target, level, tracking }: RobotMarkerProps) {
   const colors = useSceneColors();
   const limited = tracking === TrackingState.LIMITED;
   const searching = tracking === TrackingState.RELOCALIZING;
@@ -65,12 +64,7 @@ export function RobotMarker({ robot, target, level, tracking, showHeading }: Rob
     <>
       <group ref={robot}>
         <JetBot accent={accent} />
-        <GroundMarker
-          accent={accent}
-          limited={limited}
-          searching={searching}
-          showHeading={showHeading}
-        />
+        <GroundMarker accent={accent} limited={limited} searching={searching} />
       </group>
       {tracking === TrackingState.TRACKING && <Trail robot={robot} color={colors.edge} />}
     </>

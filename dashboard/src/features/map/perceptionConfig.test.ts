@@ -45,6 +45,17 @@ describe("editing perception/config", () => {
     expect(edited.frameQuality).toBeCloseTo(0.7);
   });
 
+  it("keeps local inference independent from image upload", () => {
+    const local = create(
+      PerceptionConfigSchema,
+      editedConfig(config, { backend: InferenceBackend.ON_DEVICE }),
+    );
+    expect(effectiveConfig(local).maxFps).toBe(20);
+    const faster = create(PerceptionConfigSchema, editedConfig(local, { onDeviceMaxFps: 30 }));
+    expect(effectiveConfig(faster).maxFps).toBe(30);
+    expect(faster.maxFps).toBe(5);
+  });
+
   it("reads zero fields as the service does", () => {
     expect(effectiveConfig(create(PerceptionConfigSchema))).toEqual({
       backend: "off",

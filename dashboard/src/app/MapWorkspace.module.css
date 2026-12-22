@@ -1,0 +1,33 @@
+.layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.bar {
+  display: grid;
+  grid-template-columns: 1fr min(360px, 55vw) 1fr;
+  align-items: center;
+  justify-items: start;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-1);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.picker {
+  width: 100%;
+  min-width: 0;
+}
+.bar > :nth-child(3) {
+  justify-self: end;
+}
+.demo {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+@media (max-width: 560px) {
+  .bar {
+    grid-template-columns: 90px minmax(0, 1fr) 90px;
+    gap: var(--spacing-1);
+  }
+}

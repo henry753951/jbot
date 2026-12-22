@@ -16,6 +16,7 @@ import { TrackingState } from "../../gen/proto/jbot/v1/spatial_pb";
 import {
   topics,
   unixMsToNs,
+  usePublish,
   useCall,
   useConnectionState,
   useHubClock,
@@ -28,6 +29,8 @@ import { usePresence } from "../../ui/presence";
 import { StatusLabel } from "../../ui/StatusLabel";
 import type { StatusTone } from "../../ui/StatusLabel";
 import { Countdown } from "./Countdown";
+import { Switch } from "@astryxdesign/core/Switch";
+import { useWheelResponse } from "../../ui/useWheelResponse";
 import { FittedResults } from "./FittedResults";
 
 const PHASES: Record<CalibrationPhase, { label: string; tone: StatusTone }> = {
@@ -152,6 +155,7 @@ export function CalibrationPanel() {
         <Text type="supporting">{status?.message}</Text>
       )}
       {phase === CalibrationPhase.SUCCEEDED && <FittedResults message={status?.message ?? ""} />}
+      {isRobotOnline && !isActive && <WheelResponse />}
       {error !== undefined && (
         <Banner
           status="error"
@@ -223,6 +227,71 @@ export function CalibrationPanel() {
         isActionLoading={isPending}
         onAction={confirmStart}
       />
+    </VStack>
+  );
+}
+
+function WheelResponse() {
+  const params = useTopic(topics.driveParams);
+  const publish = usePublish(topics.driveParams);
+  const response = useWheelResponse();
+  const [failed, setFailed] = useState(false);
+  const sample = response?.sample;
+  const delta = (ratio: number) => ((ratio - 1) * 100).toFixed(1) + "%";
+  return (
+    <VStack gap={3}>
+      <Switch
+        label="Adaptive trim"
+        description="Straight forward travel only. Reduces the faster wheel by up to 4%. Never starts calibration."
+        value={params?.adaptiveTrim ?? false}
+        isDisabled={!params}
+        onChange={(adaptiveTrim) => {
+          if (params) setFailed(!publish({ ...params, adaptiveTrim }));
+        }}
+        status={
+          failed
+            ? { type: "error", message: "Could not send the setting. Check the connection." }
+            : undefined
+        }
+      />
+      {sample?.checkCalibration && (
+        <Banner
+          status="warning"
+          title="Check wheel grip and phone mount"
+          description="Wheel response differs from the model. Inspect the robot first. Calibrate only when the test area is clear."
+        />
+      )}
+      <VStack gap={1}>
+        <Text type="label">Wheel response</Text>
+        {sample ? (
+          <>
+            <Text type="supporting">
+              Left {delta(sample.leftRatio)} · Right {delta(sample.rightRatio)} vs model
+            </Text>
+            <Text type="supporting" color="secondary">
+              {sample.windows} samples · spread {(100 * sample.spread).toFixed(1)}%
+            </Text>
+            {params?.adaptiveTrim && response.trim ? (
+              <Text type="supporting">
+                Forward trim · {sample.leftTrim > 0 ? "left" : "right"} −
+                {(100 * Math.max(sample.leftTrim, sample.rightTrim)).toFixed(1)}%
+              </Text>
+            ) : (
+              !sample.checkCalibration && (
+                <Text type="supporting" color="secondary">
+                  {sample.windows < 5 || sample.spread > 0.04
+                    ? "Waiting for consistent readings"
+                    : "Monitoring wheel response"}
+                </Text>
+              )
+            )}
+          </>
+        ) : (
+          <Text type="supporting" color="secondary">
+            Waiting for steady forward travel with phone tracking and a calibrated mount.
+          </Text>
+        )}
+      </VStack>
     </VStack>
   );
 }

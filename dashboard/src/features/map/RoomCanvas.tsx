@@ -19,9 +19,12 @@ import { CameraControls } from "./CameraControls";
 import type { CameraPicture } from "./cameraPicture";
 import { DEFAULT_FRAMING, roomFraming } from "./framing";
 import type { CameraView } from "./framing";
-import { robotGroundPose } from "./robotGroundPose";
+import { LiveSurface } from "./LiveSurface";
+import { robotGroundPose, sameDisplayPose } from "./robotGroundPose";
 import { roomTargets } from "./roomTargets";
 import { cameraLabel, cameraPoseLabel } from "./sceneLabels";
+import { RouteLayer } from "./RouteLayer";
+import type { RouteEditor } from "./RouteLayer";
 import { ScenePicker } from "./ScenePicker";
 import type { MovingTarget, PickerOverlay } from "./ScenePicker";
 import { usePictureTexture } from "./usePictureTexture";
@@ -51,12 +54,18 @@ function PhoneRig({ robot, camera, level, fov, view, showFootprint, picture }: P
   );
   const ground = useRef<GroundPose>(null);
   const lens = useRef<CameraPose>(null);
+  const previousMount = useRef(mount);
   const facePicture = usePictureTexture(picture, lens);
   useTopicListener(topics.spatialPhonePose, ({ pose }) => {
     if (!pose?.position || !pose.orientation) return;
     const { position, orientation } = pose;
-    ground.current = robotGroundPose({ position, orientation }, mount);
     const { x, y, z, w } = orientation;
+    const last = lens.current;
+    // Compare to the last rendered target, so small movements accumulate.
+    if (last && previousMount.current === mount && sameDisplayPose(last, { position, orientation }))
+      return;
+    previousMount.current = mount;
+    ground.current = robotGroundPose({ position, orientation }, mount);
     lens.current ??= { position: new Vector3(), quaternion: new Quaternion() };
     lens.current.position.set(position.x, position.y, position.z);
     lens.current.quaternion.set(x, y, z, w).normalize();
@@ -65,13 +74,7 @@ function PhoneRig({ robot, camera, level, fov, view, showFootprint, picture }: P
   if (!hasPose || tracking === undefined) return null;
   return (
     <>
-      <RobotMarker
-        robot={robot}
-        target={ground}
-        level={level}
-        tracking={tracking}
-        showHeading={view === "top"}
-      />
+      <RobotMarker robot={robot} target={ground} level={level} tracking={tracking} />
       <PhoneCamera
         camera={camera}
         target={lens}
@@ -86,6 +89,9 @@ function PhoneRig({ robot, camera, level, fov, view, showFootprint, picture }: P
 }
 
 interface RoomCanvasProps {
+  editor: RouteEditor;
+  onSurfaceLive: (live: boolean) => void;
+  surfaceKey: string | undefined;
   map: RoomMap | undefined;
   view: CameraView;
   follow: boolean;
@@ -113,6 +119,9 @@ function phoneBox(fov: FieldOfView) {
 }
 
 export function RoomCanvas({
+  surfaceKey,
+  editor,
+  onSurfaceLive,
   map,
   view,
   follow,
@@ -164,6 +173,17 @@ export function RoomCanvas({
       <directionalLight position={[4, 8, 5]} color={colors.shell} intensity={2.25} />
       <FloorGrid level={level} />
       {map && <RoomLayout surfaces={map.surfaces} objects={map.objects} level={level} />}
+      {surfaceKey && (
+        <LiveSurface
+          onLive={onSurfaceLive}
+          level={level}
+          visible={editor.showSurface}
+          onScan={editor.onScan}
+          check={editor.check}
+          key={surfaceKey + ":" + (map?.id ?? "")}
+          roomId={map?.id ?? ""}
+        />
+      )}
       <PhoneRig
         key={frameKey}
         robot={robot}
@@ -182,7 +202,8 @@ export function RoomCanvas({
         resetKey={resetKey}
         robot={robot}
       />
-      <ScenePicker moving={moving} targets={targets} {...overlay} />
+      {map?.id && <RouteLayer map={map} editor={editor} />}
+      {!editor.editing && <ScenePicker moving={moving} targets={targets} {...overlay} />}
     </Canvas>
   );
 }

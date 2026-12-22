@@ -9,31 +9,24 @@ function subscribeToVisibility(onChange: () => void) {
   return () => document.removeEventListener("visibilitychange", onChange);
 }
 
-function usePageVisible(): boolean {
+export function usePageVisible(): boolean {
   return useSyncExternalStore(subscribeToVisibility, () => document.visibilityState === "visible");
 }
 
-/**
- * The phone's camera picture, decoded while `isShown` and the tab is in the
- * foreground; otherwise frames are dropped on arrival. The phone publishes
- * frames only for server-side detection, so the hub is asked for them only
- * then (as `useCameraFov` does); once asked it keeps sending for the
- * connection, since the protocol cannot unsubscribe.
- */
-export function useCameraPicture(isShown: boolean): CameraPicture {
+export function useCameraPicture(isShown: boolean) {
   const [picture] = useState(() => new CameraPicture());
   const isRemote = useTopicSelector(
     topics.perceptionConfig,
     (config) => config?.backend === InferenceBackend.REMOTE,
   );
   const isPageVisible = usePageVisible();
-  const isActive = isShown && isPageVisible;
+  const isActive = isShown && isPageVisible && isRemote;
   useEffect(() => {
     picture.setActive(isActive);
     return () => picture.setActive(false);
   }, [picture, isActive]);
   useTopicListener(topics.cameraFrame, (frame) => picture.offer(frame), {
-    isSubscribed: isShown && isRemote,
+    isSubscribed: isActive,
   });
-  return picture;
+  return { picture, isActive };
 }

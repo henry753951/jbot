@@ -5,7 +5,7 @@ import { placement } from "../../scene/roomGeometry";
 
 export type CameraView = "orbit" | "top";
 
-export const DEFAULT_FRAMING = new Box3(new Vector3(-1.5, 0, -1.5), new Vector3(1.5, 0.3, 1.5));
+export const DEFAULT_FRAMING = new Box3(new Vector3(-0.92, 0, -0.92), new Vector3(0.92, 0.3, 0.92));
 
 function corners(bounds: Box3) {
   const points = [];

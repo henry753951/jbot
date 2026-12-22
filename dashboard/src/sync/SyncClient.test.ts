@@ -133,6 +133,26 @@ describe("SyncClient", () => {
     ]);
   });
 
+  it("stops a stream only after the last listener leaves and ignores late pictures", () => {
+    client.connect();
+    const socket = lastSocket();
+    socket.acceptConnection();
+    const first = client.subscribe(topics.cameraFrame, vi.fn());
+    const second = client.subscribe(topics.cameraFrame, vi.fn());
+    first();
+    expect(socket.sentBodies("subscribe")).toHaveLength(1);
+    socket.receivePublish("camera/frame", 1n, new Uint8Array());
+    expect(client.latest(topics.cameraFrame)).toBeDefined();
+    second();
+    expect(socket.lastSent("subscribe").removeStreams).toEqual(["camera/frame"]);
+    socket.receivePublish("camera/frame", 2n, new Uint8Array());
+    expect(client.latest(topics.cameraFrame)).toBeUndefined();
+    client.subscribe(topics.cameraFrame, vi.fn());
+    expect(socket.lastSent("subscribe").topics).toEqual(["camera/frame"]);
+    socket.receivePublish("camera/frame", 3n, new Uint8Array());
+    expect(client.latest(topics.cameraFrame)).toBeDefined();
+  });
+
   it("decodes published frames into typed messages and notifies listeners", () => {
     const onChange = vi.fn();
     client.subscribe(topics.driveParams, onChange);

@@ -17,7 +17,7 @@ import {
 } from "./perceptionConfig";
 import type { BackendChoice } from "./perceptionConfig";
 
-const RATES = [2, 5, 10, 15, 30] as const;
+const RATES = [2, 5, 10, 15, 20, 24, 30] as const;
 const NO_LIMIT = "0";
 
 function withCurrent(values: readonly number[], current: number): number[] {
@@ -104,16 +104,20 @@ export function PerceptionSettings({ config, hasServer, isConnected }: Perceptio
           width="100%"
         />
         <Selector
-          label="Max rate"
+          label={isServer ? "Upload rate" : "iPhone rate"}
           size="sm"
           value={String(current.maxFps)}
           options={[
             ...withCurrent(RATES, current.maxFps)
-              .filter((rate) => rate > 0)
+              .filter((rate) => rate > 0 && (!isServer || rate <= 15))
               .map((rate) => ({ value: String(rate), label: `${String(rate)} fps` })),
-            { value: NO_LIMIT, label: "No limit" },
+            ...(isServer || current.backend === "off"
+              ? [{ value: NO_LIMIT, label: "Auto (≤15 fps)" }]
+              : []),
           ]}
-          onChange={(rate) => change({ maxFps: Number(rate) })}
+          onChange={(rate) =>
+            change(isServer ? { maxFps: Number(rate) } : { onDeviceMaxFps: Number(rate) })
+          }
           isDisabled={offline !== undefined || current.backend === "off"}
           disabledMessage={offline ?? "Detection is off"}
           width="100%"

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Card } from "@astryxdesign/core/Card";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { InfoTip } from "@astryxdesign/core/InfoTip";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Popover } from "@astryxdesign/core/Popover";
@@ -248,7 +248,11 @@ export function CameraCard({ picture }: CameraCardProps) {
   const hasServer = inferenceService(presence.peers) !== undefined;
 
   return (
-    <div className={styles.camera} data-expanded={isExpanded || undefined}>
+    <div
+      className={styles.camera}
+      data-expanded={isExpanded || undefined}
+      data-idle={notice !== undefined || undefined}
+    >
       <Card elevation="low" padding={0} className={styles.card}>
         <div className={styles.header}>
           <Text type="label">Camera</Text>
@@ -284,15 +288,16 @@ export function CameraCard({ picture }: CameraCardProps) {
               size="sm"
             />
           </Popover>
-          <IconButton
-            label={isExpanded ? "Shrink picture" : "Enlarge picture"}
-            tooltip={isExpanded ? "Shrink picture" : "Enlarge picture"}
-            icon={<Icon icon={isExpanded ? Minimize2 : Maximize2} />}
-            variant="ghost"
-            size="sm"
-            onClick={() => setIsExpanded(!isExpanded)}
-            isDisabled={notice !== undefined && !isExpanded}
-          />
+          {(notice === undefined || isExpanded) && (
+            <IconButton
+              label={isExpanded ? "Shrink picture" : "Enlarge picture"}
+              tooltip={isExpanded ? "Shrink picture" : "Enlarge picture"}
+              icon={<Icon icon={isExpanded ? Minimize2 : Maximize2} />}
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsExpanded(!isExpanded)}
+            />
+          )}
         </div>
         <div ref={frame} className={styles.frame} hidden={notice !== undefined}>
           <canvas
@@ -304,7 +309,10 @@ export function CameraCard({ picture }: CameraCardProps) {
         </div>
         {notice !== undefined && (
           <div className={styles.notice}>
-            <EmptyState isCompact title={notice.title} description={notice.description} />
+            <Text type="supporting" color="secondary">
+              {notice.title}
+            </Text>
+            <InfoTip label="Camera status" content={notice.description} />
           </div>
         )}
       </Card>

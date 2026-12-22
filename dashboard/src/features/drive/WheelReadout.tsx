@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -53,7 +55,9 @@ export function WheelReadout() {
   }
   if (state === undefined || !isRobotOnline) return null;
   return (
-    <VStack gap={2} align="center">
+    <VStack gap={4}>
+      <Divider />
+      <Heading level={3}>Wheel duty</Heading>
       <HStack gap={6} justify="center">
         <WheelBar side="Left" duty={state.applied?.left ?? 0} />
         <WheelBar side="Right" duty={state.applied?.right ?? 0} />
