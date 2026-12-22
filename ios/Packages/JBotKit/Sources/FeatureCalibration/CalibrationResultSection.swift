@@ -25,7 +25,7 @@ struct CalibrationResultSection: View {
         } header: {
             Text("Result")
         } footer: {
-            Text("Saved on the robot. Adjust them by hand in Settings.")
+            Text("Saved on the hub. Adjust these values in Settings.")
         }
         .task {
             for await params in sync.subscribe(Topics.driveParams) {

@@ -11,6 +11,7 @@ struct SyncedStateSection<Message: SwiftProtobuf.Message & Equatable, Fields: Vi
     private let sync: SyncClient
     private let title: LocalizedStringKey
     private let footer: LocalizedStringKey
+    private let prepare: (Message) -> Message
     private let isValid: (Message) -> Bool
     private let fields: (Binding<Message>) -> Fields
 
@@ -23,6 +24,7 @@ struct SyncedStateSection<Message: SwiftProtobuf.Message & Equatable, Fields: Vi
         topic: Topic<Message>,
         sync: SyncClient,
         footer: LocalizedStringKey,
+        prepare: @escaping (Message) -> Message = { $0 },
         isValid: @escaping (Message) -> Bool,
         @ViewBuilder fields: @escaping (Binding<Message>) -> Fields,
     ) {
@@ -30,6 +32,7 @@ struct SyncedStateSection<Message: SwiftProtobuf.Message & Equatable, Fields: Vi
         self.topic = topic
         self.sync = sync
         self.footer = footer
+        self.prepare = prepare
         self.isValid = isValid
         self.fields = fields
     }
@@ -38,8 +41,12 @@ struct SyncedStateSection<Message: SwiftProtobuf.Message & Equatable, Fields: Vi
         Section {
             if let draft = Binding($draft) {
                 fields(draft)
-                Button("Send to Hub") { sync.publish(topic, draft.wrappedValue) }
-                    .disabled(!canSend)
+                Button("Send to Hub") {
+                    let value = prepare(draft.wrappedValue)
+                    draft.wrappedValue = value
+                    sync.publish(topic, value)
+                }
+                .disabled(!canSend)
                 Button("Revert", role: .cancel) { self.draft = base }
                     .disabled(self.draft == base)
             } else {

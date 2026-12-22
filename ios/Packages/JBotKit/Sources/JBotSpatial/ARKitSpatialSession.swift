@@ -11,6 +11,16 @@ import RoomPlan
 @MainActor
 @Observable
 public final class ARKitSpatialSession: SpatialSession {
+    public let depth = DepthFeed()
+    public let supportsDepth = ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth)
+    public var depthEnabled = false {
+        didSet {
+            guard oldValue != depthEnabled else { return }
+            depth.reset()
+            reconfigureTracking()
+        }
+    }
+
     public private(set) var state = SessionState.starting
     public private(set) var tracking = TrackingState.noMap
     public private(set) var trackingIssue: TrackingIssue?
@@ -122,7 +132,7 @@ public final class ARKitSpatialSession: SpatialSession {
             } catch {
                 relocalizationLogger.error("Opening world map of \(map.id) failed: \(error.localizedDescription)")
                 state = .failed(String(localized: "The map “\(map.name)” could not be opened. Scan the room again."))
-                maps.setActive(nil)
+                maps.suspendActiveMap()
                 run(worldMap: nil)
                 return
             }
@@ -142,7 +152,8 @@ public final class ARKitSpatialSession: SpatialSession {
     private func run(worldMap: ARWorldMap?) {
         let configuration = trackingConfiguration()
         configuration.initialWorldMap = worldMap
-        bridge.updateMap { worldMap == nil ? $0.unloadMap() : $0.loadMap() }
+        bridge.updateMap(roomID: maps.active?.id) { worldMap == nil ? $0.unloadMap() : $0.loadMap() }
+        depth.reset()
         session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
         cameraControl.trackingDidRun()
         state = .running
@@ -226,7 +237,8 @@ public final class ARKitSpatialSession: SpatialSession {
         let configuration = trackingConfiguration()
         configuration.initialWorldMap = worldMap
         let hasMap = maps.active != nil && worldMap != nil
-        bridge.updateMap { hasMap ? $0.loadMap() : $0.unloadMap() }
+        bridge.updateMap(roomID: maps.active?.id) { hasMap ? $0.loadMap() : $0.unloadMap() }
+        depth.reset()
         session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
         cameraControl.trackingDidRun()
         state = .running
@@ -309,6 +321,7 @@ public final class ARKitSpatialSession: SpatialSession {
         precondition(!isScanning, "Only one scan may run at a time")
         isScanning = true
         bridge.updateMap { $0.unloadMap() }
+        depth.reset()
         session.run(scanConfiguration(), options: [.resetTracking, .removeExistingAnchors])
         cameraControl.trackingDidRun()
         state = .running
@@ -336,7 +349,7 @@ public final class ARKitSpatialSession: SpatialSession {
             session.delegate = bridge
         }
         if saved {
-            bridge.updateMap { $0.adoptCurrentFrame() }
+            bridge.updateMap(roomID: maps.active?.id) { $0.adoptCurrentFrame() }
             // Same session, no reset: the world frame, and so the map frame, carries on.
             session.run(trackingConfiguration())
             cameraControl.trackingDidRun()
@@ -367,11 +380,16 @@ public final class ARKitSpatialSession: SpatialSession {
         let configuration = ARWorldTrackingConfiguration()
         configuration.worldAlignment = .gravity
         cameraControl.configure(configuration)
+        if depthEnabled, supportsDepth {
+            configuration.frameSemantics.insert(.sceneDepth)
+            if ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) {
+                configuration.sceneReconstruction = .mesh
+            }
+        }
         return configuration
     }
 
-    /// Scene reconstruction and depth only while scanning: relocalization and
-    /// pose need neither, and they heat the phone in its mount.
+    /// Room scans also request classifications, which the live mesh does not need.
     private func scanConfiguration() -> ARWorldTrackingConfiguration {
         let configuration = trackingConfiguration()
         configuration.planeDetection = [.horizontal, .vertical]

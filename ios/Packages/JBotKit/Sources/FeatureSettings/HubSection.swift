@@ -110,7 +110,7 @@ struct HubSection: View {
         }
     }
 
-    private var statusTitle: String {
+    var statusTitle: String {
         switch connector.status {
         case .off: String(localized: "Not connected")
         case .searching: String(localized: "Searching…")
@@ -126,7 +126,7 @@ struct HubSection: View {
         }
     }
 
-    private var statusTone: StatusTone {
+    var statusTone: StatusTone {
         switch connector.status {
         case .off: .neutral
         case .searching, .connecting: .pending
@@ -283,5 +283,30 @@ private struct ManualHubForm: View {
         guard let endpoint else { return }
         connector.choose(.manual(endpoint))
         dismiss()
+    }
+}
+
+/// Direct entry from the control centre when the phone needs a hub.
+public struct ConnectionSheet: View {
+    private let connector: HubConnector
+    private let sync: SyncClient
+    @Environment(\.dismiss) private var dismiss
+
+    public init(connector: HubConnector, sync: SyncClient) {
+        self.connector = connector
+        self.sync = sync
+    }
+
+    public var body: some View {
+        NavigationStack {
+            Form { HubSection(connector: connector, sync: sync) }
+                .navigationTitle("Connection")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(role: .close) { dismiss() }
+                    }
+                }
+        }
     }
 }

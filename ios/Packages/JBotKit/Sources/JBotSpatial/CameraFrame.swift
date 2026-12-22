@@ -27,6 +27,8 @@ public struct CameraFrame: Sendable {
     public let cameraTransform: simd_float4x4
     public let tracking: TrackingState
     public let capturedAt: Date
+    /// Copied from the very same tracked capture, never a later session sample.
+    public let depth: DepthGrid?
     /// The interface's rotation in degrees as `ARSession.viewRotationAngle`
     /// reports it (0 landscape right, 90 portrait); nil while no camera view
     /// has been on screen.
@@ -40,7 +42,9 @@ public struct CameraFrame: Sendable {
         tracking: TrackingState,
         capturedAt: Date,
         viewRotationAngle: Double?,
+        depth: DepthGrid? = nil,
     ) {
+        self.depth = tracking == .tracking ? depth : nil
         self.id = id
         self.image = image
         self.intrinsics = intrinsics

@@ -32,10 +32,9 @@ public struct PerceptionOptions: Equatable, Sendable {
     public static let defaultConfidence: Float = 0.4
     public static let defaultMaxSide = 640
     public static let defaultQuality = 0.7
-    /// On-device inference and frame publishing stay at or below this rate,
-    /// whatever the config asks: higher rates only heat the phone in its
-    /// mount, and zero ("unlimited" to the service) means this.
+    /// Limit remote image encoding independently from local inference.
     public static let phoneMaxFPS = 15.0
+    public static let localMaxFPS = 30.0
 
     public var backend: InferenceBackend
     public var model: String
@@ -53,7 +52,11 @@ public struct PerceptionOptions: Equatable, Sendable {
         model = config.model.isEmpty ? Self.defaultModel : config.model
         confidenceThreshold = config.confidenceThreshold > 0 && config.confidenceThreshold < 1
             ? config.confidenceThreshold : Self.defaultConfidence
-        maxFPS = config.maxFps == 0 ? Self.phoneMaxFPS : min(Double(config.maxFps), Self.phoneMaxFPS)
+        if backend == .onDevice {
+            maxFPS = config.onDeviceMaxFps == 0 ? 20 : min(Double(config.onDeviceMaxFps), Self.localMaxFPS)
+        } else {
+            maxFPS = config.maxFps == 0 ? Self.phoneMaxFPS : min(Double(config.maxFps), Self.phoneMaxFPS)
+        }
         frameMaxSide = config.frameMaxSide == 0 ? Self.defaultMaxSide : Int(config.frameMaxSide)
         frameQuality = config.frameQuality > 0 && config.frameQuality <= 1
             ? Double(config.frameQuality) : Self.defaultQuality

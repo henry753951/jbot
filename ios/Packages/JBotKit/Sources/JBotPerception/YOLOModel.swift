@@ -97,7 +97,7 @@ public actor YOLOModel {
         let objects = rows.withUnsafeBufferPointer(ofType: Float.self) { values in
             YOLOOutput.objects(rows: values, threshold: threshold, letterbox: letterbox, classNames: classNames)
         }
-        return FrameDetections(
+        var result = FrameDetections(
             frameID: frame.id,
             capturedAt: frame.capturedAt,
             imageSize: CGSize(width: CVPixelBufferGetWidth(upright), height: CVPixelBufferGetHeight(upright)),
@@ -106,6 +106,8 @@ public actor YOLOModel {
             model: name,
             inferenceTime: inferenceTime,
         )
+        result.depth = frame.depth
+        return result
     }
 
     private func makeInput() throws -> CVPixelBuffer {

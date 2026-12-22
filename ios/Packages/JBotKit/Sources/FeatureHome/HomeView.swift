@@ -33,14 +33,16 @@ public struct HomeView<Camera: View>: View {
     @AppStorage("home.cardMapStyle") private var cardMapStyle = MapStyle.plan
     @AppStorage("home.fullMapStyle") private var fullMapStyle = MapStyle.model
     @AppStorage("home.mapShowsCameraView") private var showsCameraView = true
+    @AppStorage("home.showsDepthDistance") private var showsDepthDistance = false
     @AppStorage("home.showsDetectionReadout") private var showsDetectionReadout = false
     @SceneStorage("home.cameraControlsShown") private var showsCameraControls = false
     @State private var cardCamera = MapCamera()
     @State private var fullCamera = MapCamera()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// `robotAlert` shows as a small chip that opens the control centre; nil shows nothing.
+    /// Safety alerts share the tracking control and remain visible during camera warnings.
     public init(
+        sync: SyncClient,
         spatial: any SpatialSession,
         perception: Perception,
         robotAlert: ControlSummary.Alert?,
@@ -53,7 +55,7 @@ public struct HomeView<Camera: View>: View {
         self.spatial = spatial
         self.perception = perception
         self.robotAlert = robotAlert
-        _model = State(initialValue: HomeModel(spatial: spatial))
+        _model = State(initialValue: HomeModel(spatial: spatial, sync: sync))
         self.onOpenSidebar = onOpenSidebar
         self.onOpenSettings = onOpenSettings
         self.onScanRoom = onScanRoom
@@ -64,7 +66,8 @@ public struct HomeView<Camera: View>: View {
             .ignoresSafeArea()
             .overlay {
                 if layoutMode != .map {
-                    HUDScrim()
+                    CameraEdgeLight()
+                    if isCameraControlsShown { CameraRulerBackdrop() }
                 }
             }
             .overlay {
@@ -79,6 +82,7 @@ public struct HomeView<Camera: View>: View {
             .persistentSystemOverlays(.hidden)
             .task { await model.followPoses() }
             .task { await model.followRoomLayout() }
+            .task { await model.followRoute() }
     }
 
     private var primary: some View {
@@ -88,6 +92,10 @@ public struct HomeView<Camera: View>: View {
             camera(layoutMode != .map)
                 .opacity(layoutMode == .map ? 0 : 1)
             if layoutMode != .map {
+                if showsDepthDistance {
+                    DepthOverlay(model: model).ignoresSafeArea().allowsHitTesting(false)
+                }
+                RouteOverlay(model: model).ignoresSafeArea().allowsHitTesting(false)
                 DetectionsOverlay(perception: perception)
                     .ignoresSafeArea()
             }
@@ -99,7 +107,7 @@ public struct HomeView<Camera: View>: View {
         }
     }
 
-    /// Switches layout in one `panel` spring; the picker's lozenge rides the same transaction.
+    /// Switch the layout and its controls in one transaction.
     private var animatedLayoutMode: Binding<LayoutMode> {
         Binding {
             layoutMode
@@ -113,7 +121,8 @@ public struct HomeView<Camera: View>: View {
     /// Once a map exists, scanning lives in the control centre.
     private var showsScanPrompt: Bool {
         // In camera mode the way back is Resume Tracking, not a disabled scan.
-        guard spatial.maps.active == nil, layoutMode != .map, spatial.camera.mode == .tracking,
+        guard spatial.maps.active == nil, layoutMode != .map, !isCameraControlsShown, !isMinimapShownExpanded,
+              spatial.camera.mode == .tracking,
               !spatial.camera.isSwitchingMode else { return false }
         switch spatial.state {
         case .cameraDenied, .unsupported: return false
@@ -129,11 +138,6 @@ public struct HomeView<Camera: View>: View {
         showsCameraControls && layoutMode != .map
     }
 
-    /// The call to action sits in the space between the top bar and the bottom
-    /// bar, so it moves up with the minimap as it grows, in the same
-    /// transaction. The bottom bar is laid out first and the map card shrinks
-    /// to the height left after the compact call to action; the full call to
-    /// action shows only if it fits in what remains. Nothing overlaps.
     private func hud(in size: CGSize) -> some View {
         ZStack {
             if isMinimapShownExpanded {
@@ -143,27 +147,54 @@ public struct HomeView<Camera: View>: View {
                     .accessibilityHidden(true)
             }
             VStack(spacing: Spacing.medium) {
-                // Notices bring their own spacing, so an empty one adds none.
                 VStack(spacing: 0) {
                     HStack(alignment: .center) {
                         GlassIconButton("Control Centre", systemImage: "sidebar.leading", action: onOpenSidebar)
+                            .accessibilityHint("Tap or swipe right from the left edge to open the control centre.")
                         Spacer(minLength: Spacing.small)
-                        TrackingStatusChip(spatial: spatial)
+                        TrackingStatusChip(
+                            spatial: spatial,
+                            robotAlert: robotAlert,
+                        )
                         Spacer(minLength: Spacing.small)
                         GlassIconButton("Settings", systemImage: "gearshape", action: onOpenSettings)
                     }
-                    if let robotAlert {
-                        RobotAlertChip(alert: robotAlert, action: onOpenSidebar)
-                            .padding(.top, Spacing.medium)
-                            .transition(.opacity)
+                    if model.routeUnavailable {
+                        Label("No route · Adjust waypoints or rescan", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, Spacing.medium).padding(.vertical, Spacing.small)
+                            .background(.black.opacity(0.74), in: .rect(cornerRadius: Spacing.medium))
+                            .padding(.top, Spacing.small)
+                            .allowsHitTesting(false)
+                    } else if let route = model.route, !isCameraControlsShown, !isMinimapShownExpanded {
+                        HStack(spacing: Spacing.xSmall) {
+                            Image(
+                                systemName: route
+                                    .condition == .blocked ? "exclamationmark.triangle.fill" :
+                                    "point.topleft.down.to.point.bottomright.curvepath",
+                            )
+                            Text("\(Int((route.width * 100).rounded())) cm")
+                            switch route.condition {
+                            case .unknown: if model.liveDepth { Text("· Live · Partial depth") }
+                                else { Text("· Map only") }
+                            case .blocked: Text("· Obstacle")
+                            case .clear: Text("· Live depth")
+                            }
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, Spacing.medium).padding(.vertical, Spacing.small)
+                        .background(.black.opacity(0.72), in: .rect(cornerRadius: Spacing.medium))
+                        .padding(.top, Spacing.small)
+                        .allowsHitTesting(false)
                     }
-                    SpatialNotices(spatial: spatial, onScanRoom: onScanRoom)
                     if showsDetectionReadout, layoutMode != .map, perception.options.backend != .off {
                         DetectionReadout(perception: perception)
                             .padding(.top, Spacing.medium)
                             .transition(.opacity)
                     }
-                    if layoutMode == .map, model.room == nil {
+                    if layoutMode == .map, model.room == nil, spatial.tracking != .noMap {
                         NoRoomMapHint()
                             .padding(.top, Spacing.medium)
                             .transition(.opacity)
@@ -183,11 +214,11 @@ public struct HomeView<Camera: View>: View {
                             isCompact: true,
                         )
                     }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                     .transition(.opacity)
-                    Spacer(minLength: 0)
                 }
                 if layoutMode == .map {
-                    fullMapControls
+                    fullMapControls(in: size)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .transition(.opacity)
                 }
@@ -210,33 +241,30 @@ public struct HomeView<Camera: View>: View {
         return layout {
             if isCameraControlsShown {
                 CameraControlsPanel(
+                    spatial: spatial,
                     camera: spatial.camera,
                     perception: perception,
                     showsReadout: $showsDetectionReadout,
+                    showsDepthDistance: $showsDepthDistance,
                 ) { setCameraControlsShown(false) }
                     .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
             } else if layoutMode == .camera {
                 minimap(side: minimapSide(in: size, isPortrait: isPortrait))
                     .transition(.opacity.combined(with: .scale(scale: 0.85, anchor: .bottomLeading)))
             }
-            HStack(spacing: Spacing.medium) {
-                if layoutMode != .map, !isCameraControlsShown {
-                    GlassIconButton("Camera Controls", systemImage: "camera.aperture") {
-                        setCameraControlsShown(true)
+            if !isCameraControlsShown {
+                HStack(spacing: Spacing.small) {
+                    if layoutMode != .map {
+                        GlassIconButton("Adjust", systemImage: "slider.horizontal.3") { setCameraControlsShown(true) }
                     }
-                    .transition(.opacity)
-                }
-                GlassSegmentedPicker(
-                    "Layout",
-                    selection: animatedLayoutMode,
-                    options: [
-                        .init("Camera", systemImage: "camera", value: .camera),
+                    GlassSegmentedPicker("Layout", selection: animatedLayoutMode, options: [
+                        .init("Camera + mini map", systemImage: "rectangle.inset.bottomleading.filled", value: .camera),
                         .init("Map", systemImage: "map", value: .map),
-                        .init("Camera only", systemImage: "viewfinder", value: .hud),
-                    ],
-                )
+                        .init("Camera only", systemImage: "camera", value: .hud),
+                    ])
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 
@@ -250,16 +278,16 @@ public struct HomeView<Camera: View>: View {
     /// screen is short. Expanded: up to the lower 45% of the screen in
     /// portrait, a side card of up to 45% of the width in landscape.
     private func minimapSide(in size: CGSize, isPortrait: Bool) -> CGFloat {
-        let compact: CGFloat = 136
+        let compact: CGFloat = min(136, max(80, size.width - 262))
         guard isMinimapExpanded else { return compact }
         let expanded = isPortrait ? min(size.width - 2 * Spacing.large, size.height * 0.45) : size.width * 0.45
         return max(compact, expanded)
     }
 
     private func minimap(side: CGFloat) -> some View {
-        // The 3D map takes touches for its camera; otherwise a tap resizes the card.
-        let isTappable = !isMinimapExpanded || cardMapStyle == .plan
-        return HUDPanel(padding: Spacing.xSmall, isInteractive: isTappable) {
+        // Once expanded, the header and 3D gestures own the card.
+        let isTappable = !isMinimapExpanded
+        return HUDPanel(padding: Spacing.xSmall, isInteractive: !isMinimapExpanded) {
             RoomMapView(
                 model: model,
                 style: isMinimapExpanded ? cardMapStyle : .plan,
@@ -269,20 +297,6 @@ public struct HomeView<Camera: View>: View {
             .frame(maxWidth: side, maxHeight: side)
             .aspectRatio(1, contentMode: .fit)
             .accessibilityHidden(!isMinimapExpanded)
-            .overlay {
-                if isTappable {
-                    Button {
-                        setMinimapExpanded(!isMinimapExpanded)
-                    } label: {
-                        Color.clear
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Map"))
-                    .accessibilityHint(Text("Enlarges the map"))
-                    .accessibilityHidden(isMinimapExpanded)
-                }
-            }
             .overlay(alignment: .top) {
                 if isMinimapExpanded {
                     cardHeader
@@ -292,6 +306,15 @@ public struct HomeView<Camera: View>: View {
             }
             // Clips the header too, so nothing spills while the card resizes.
             .clipShape(.rect(cornerRadius: Radius.panel - Spacing.xSmall, style: .continuous))
+        }
+        .overlay {
+            if isTappable {
+                Button { setMinimapExpanded(true) } label: {
+                    Rectangle().fill(.clear).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Expand mini map")
+            }
         }
     }
 
@@ -341,29 +364,58 @@ public struct HomeView<Camera: View>: View {
         showsCameraView ? "camera.viewfinder" : "viewfinder"
     }
 
-    /// A column on the trailing edge, like Maps' floating controls, so the
-    /// bottom row keeps only the layout switch.
-    private var fullMapControls: some View {
-        VStack(spacing: Spacing.medium) {
-            let other = fullMapStyle == .plan ? MapStyle.model : .plan
-            GlassIconButton(other.switchTitle, systemImage: other.systemImage) {
-                withAnimation(Motion.panel(reduceMotion: reduceMotion)) {
-                    fullMapStyle = other
-                }
-            }
+    /// Keep the style switch beside the layout picker as the 3D tools
+    /// appear. A short landscape viewport has more room along the bottom.
+    private func fullMapControls(in size: CGSize) -> some View {
+        let horizontal = size.width > size.height
+        let tools = horizontal
+            ? AnyLayout(HStackLayout(spacing: Spacing.small))
+            : AnyLayout(VStackLayout(spacing: Spacing.small))
+        let reveal: AnyTransition = reduceMotion ? .opacity :
+            .opacity.combined(with: .scale(scale: 0.72, anchor: horizontal ? .trailing : .bottom))
+        let other = fullMapStyle == .plan ? MapStyle.model : .plan
+        return tools {
             if fullMapStyle == .model {
-                GlassIconButton("Follow", systemImage: fullCamera.follow.systemImage) {
-                    fullCamera.follow = fullCamera.follow.next
-                }
-                .accessibilityValue(fullCamera.follow.accessibilityValue)
-                .transition(.opacity)
-                GlassIconButton("Camera View", systemImage: cameraViewSymbol) {
+                mapTool("Camera View", symbol: cameraViewSymbol, active: showsCameraView) {
                     showsCameraView.toggle()
                 }
                 .accessibilityValue(showsCameraView ? Text("On") : Text("Off"))
-                .transition(.opacity)
+                .accessibilityHint("Shows the camera image inside the 3D map.")
+                .transition(reveal)
+                mapTool("Follow", symbol: fullCamera.follow.systemImage, active: fullCamera.follow != .off) {
+                    fullCamera.follow = fullCamera.follow.next
+                }
+                .accessibilityValue(fullCamera.follow.accessibilityValue)
+                .accessibilityHint("Cycles between centring, following the heading, and free movement.")
+                .transition(reveal)
             }
+            mapTool(other.switchTitle, symbol: other.systemImage) {
+                fullMapStyle = other
+            }
+            .accessibilityValue(fullMapStyle == .plan ? Text("2D") : Text("3D"))
         }
+        .fixedSize()
+    }
+
+    private func mapTool(
+        _ title: LocalizedStringKey, symbol: String, active: Bool = false, action: @escaping () -> Void,
+    ) -> some View {
+        Button {
+            withAnimation(Motion.selection(reduceMotion: reduceMotion)) { action() }
+        } label: {
+            Image(systemName: symbol)
+                .resizable()
+                .scaledToFit()
+                .fontWeight(.semibold)
+                .frame(width: 22, height: 22)
+                .foregroundStyle(active ? Color.accentColor : Color.primary)
+                .contentTransition(.opacity)
+                .frame(width: 48, height: 48)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.hudPanel(padding: 0))
+        .accessibilityLabel(Text(title))
+        .sensoryFeedback(.selection, trigger: symbol)
     }
 
     private func setMinimapExpanded(_ expanded: Bool) {
@@ -373,42 +425,41 @@ public struct HomeView<Camera: View>: View {
     }
 }
 
-/// Keeps the status bar and the top and bottom HUD rows legible over any
-/// camera image: a faint wash of the system background behind each edge, so
-/// clear glass and its `.primary` symbols always sit on a backdrop of the
-/// opposite tone (dark symbols over a dark image in light mode, light ones
-/// over a bright image in dark mode).
-private struct HUDScrim: View {
+private struct CameraEdgeLight: View {
+    var body: some View {
+        LinearGradient(stops: [
+            .init(color: .white.opacity(0.17), location: 0),
+            .init(color: .white.opacity(0.08), location: 0.08),
+            .init(color: .white.opacity(0.02), location: 0.16),
+            .init(color: .clear, location: 0.25),
+            .init(color: .clear, location: 0.75),
+            .init(color: .white.opacity(0.02), location: 0.84),
+            .init(color: .white.opacity(0.07), location: 0.92),
+            .init(color: .white.opacity(0.14), location: 1),
+        ], startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct CameraRulerBackdrop: View {
     var body: some View {
         GeometryReader { proxy in
             let insets = proxy.safeAreaInsets
             VStack(spacing: 0) {
-                wash(from: .top, to: .bottom)
-                    .frame(height: insets.top + Self.rowHeight)
                 Spacer(minLength: 0)
-                wash(from: .bottom, to: .top)
-                    .frame(height: insets.bottom + Self.rowHeight)
+                LinearGradient(stops: [
+                    .init(color: .black.opacity(0.9), location: 0),
+                    .init(color: .black.opacity(0.73), location: 0.60),
+                    .init(color: .clear, location: 1),
+                ], startPoint: .bottom, endPoint: .top)
+                    .frame(height: min(proxy.size.height * 0.88, insets.bottom + 310))
             }
             .ignoresSafeArea()
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-
-    /// The tallest HUD row (a large glass button) with its padding.
-    private static let rowHeight: CGFloat = 88
-
-    private func wash(from start: UnitPoint, to end: UnitPoint) -> some View {
-        let background = Color(uiColor: .systemBackground)
-        return LinearGradient(
-            stops: [
-                .init(color: background.opacity(0.5), location: 0),
-                .init(color: background.opacity(0.3), location: 0.55),
-                .init(color: background.opacity(0), location: 1),
-            ],
-            startPoint: start,
-            endPoint: end,
-        )
     }
 }
 
@@ -445,32 +496,13 @@ private struct ScanRoomPrompt: View {
     }
 }
 
-/// A robot problem that needs the user, kept small; a tap opens the control centre.
-private struct RobotAlertChip: View {
-    let alert: ControlSummary.Alert
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            StatusChip(title, tone: .negative)
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint(Text("Opens the control centre"))
-    }
-
-    private var title: String {
-        switch alert {
-        case .estopped: String(localized: "Emergency Stop On")
-        case .robotOffline: String(localized: "Robot Offline")
-        }
-    }
-}
-
 #Preview {
     let spatial = SimulatedSpatialSession(maps: RoomMapLibrary(store: RoomMapStore(directory: .temporaryDirectory)))
+    let sync = SyncClient(clientName: "Preview")
     HomeView(
+        sync: sync,
         spatial: spatial,
-        perception: Perception(sync: SyncClient(clientName: "Preview"), spatial: spatial, modelURL: nil),
+        perception: Perception(sync: sync, spatial: spatial, modelURL: nil),
         robotAlert: .estopped,
         onOpenSidebar: {},
         onOpenSettings: {},

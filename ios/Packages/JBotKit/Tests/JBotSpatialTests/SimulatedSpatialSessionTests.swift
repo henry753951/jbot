@@ -1,6 +1,7 @@
 import Foundation
-import JBotSpatial
+@testable import JBotSpatial
 import Observation
+import simd
 import Testing
 
 @MainActor
@@ -20,6 +21,17 @@ struct SimulatedSpatialSessionTests {
             maps: RoomMapLibrary(store: RoomMapStore(directory: directory), defaults: defaults),
             cameraImages: [Self.busPicture],
         )
+    }
+
+    @Test func `sensor roll keeps the floor below the horizon when the preview rotates`() async throws {
+        for angle in [0.0, 90, 180, 270] {
+            session.viewRotationAngle = angle
+            var poses = session.poseSource.poses().makeAsyncIterator()
+            let sample = await poses.next()
+            let pose = try #require(sample)
+            let upright = pose.orientation * simd_quatf(angle: Float(angle) * .pi / 180, axis: [0, 0, 1])
+            #expect(upright.act([0, 1, 0]).y > 0.93)
+        }
     }
 
     @Test func `scanning is unavailable while the camera is switching mode`() async {

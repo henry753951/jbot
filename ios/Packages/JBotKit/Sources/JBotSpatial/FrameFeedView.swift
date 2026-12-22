@@ -84,7 +84,13 @@ final class FrameFeedUIView: UIView, MTKViewDelegate {
     func draw(in view: MTKView) {
         guard let shownFrame, let geometry = geometry(for: shownFrame) else { return }
         shownFrame.image.withUnsafeBuffer { image in
-            renderer?.draw(image, viewToImage: geometry.viewToSensor, in: view)
+            let simulator = source as? SimulatedSpatialSession
+            renderer?.draw(
+                image,
+                viewToImage: geometry.viewToSensor,
+                in: view,
+                feed: simulator?.depthEnabled == true ? simulator?.depth : nil,
+            )
         }
     }
 

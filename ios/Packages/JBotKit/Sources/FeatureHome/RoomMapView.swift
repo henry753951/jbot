@@ -31,9 +31,9 @@ enum MapStyle: String {
     }
 }
 
-/// The live map in either style, shared by the expanded map card and the
-/// full-screen map. Switching crossfades, and 3D tilts in from the 2D framing.
-/// 3D renders only while it is shown and the app is not in the background.
+/// Keep the plan visible until the renderer has produced a camera frame.
+/// A short grace period lets quick reversals reuse the scene without keeping
+/// RealityKit running while the user stays in the floor plan.
 struct RoomMapView: View {
     let model: HomeModel
     let style: MapStyle
@@ -41,23 +41,56 @@ struct RoomMapView: View {
     let showsCameraView: Bool
     @Environment(\.scenePhase) private var scenePhase
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var mounted = false
+    @State private var ready = false
+    @State private var showPlan = true
+
     var body: some View {
+        let wantsModel = style == .model && scenePhase != .background
+        let visible = wantsModel && ready
         ZStack {
-            switch style {
-            case .plan:
+            if showPlan || !visible {
                 LiveRoomMap(model: model)
+                    .opacity(visible ? 0 : 1)
+                    .accessibilityHidden(visible)
                     .transition(.opacity)
-            case .model:
-                if scenePhase != .background {
-                    RoomMap3DView(
-                        source: model,
-                        assets: model.sceneAssets,
-                        camera: $camera,
-                        showsCameraView: showsCameraView,
-                    )
-                    .transition(.opacity)
-                }
             }
+            if mounted, scenePhase != .background {
+                RoomMap3DView(
+                    source: model,
+                    assets: model.sceneAssets,
+                    camera: $camera,
+                    showsCameraView: wantsModel && showsCameraView,
+                    onReady: { ready = true },
+                )
+                .opacity(visible ? 1 : 0)
+                .allowsHitTesting(visible)
+                .accessibilityHidden(!visible)
+                .transition(.identity)
+            }
+        }
+        .animation(Motion.selection(reduceMotion: reduceMotion), value: visible)
+        .task(id: wantsModel) {
+            if wantsModel {
+                mounted = true
+            } else {
+                if mounted, scenePhase != .background {
+                    do { try await Task.sleep(for: .milliseconds(950)) } catch { return }
+                }
+                ready = false
+                mounted = false
+            }
+        }
+        .task(id: visible) {
+            showPlan = true
+            if visible {
+                do { try await Task.sleep(for: .milliseconds(360)) } catch { return }
+                showPlan = false
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { ready = false; mounted = false }
         }
     }
 }

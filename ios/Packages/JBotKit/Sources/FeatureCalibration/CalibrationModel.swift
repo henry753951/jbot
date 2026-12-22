@@ -13,17 +13,21 @@ final class CalibrationModel {
 
     let sync: SyncClient
 
-    init(sync: SyncClient) {
+    let control: RobotControl
+
+    init(sync: SyncClient, control: RobotControl) {
+        self.control = control
         self.sync = sync
     }
 
     /// A countdown or a run is in progress on the robot.
     var isActive: Bool {
-        status?.phase == .scheduled || status?.phase == .running
+        control.summary.isRobotOnline && !control.summary
+            .isEstopped && (status?.phase == .scheduled || status?.phase == .running)
     }
 
     var canStart: Bool {
-        sync.state == .connected && !isSending && !isActive
+        control.summary.modeLock == nil && control.summary.mode != .unknown && status != nil && !isSending && !isActive
     }
 
     /// The local date the hub will start at, while scheduled.
@@ -40,6 +44,7 @@ final class CalibrationModel {
 
     /// Starts now, or after `delay` on the hub's clock.
     func start(after delay: Duration?) async {
+        guard canStart else { return }
         var request = JBStartCalibration()
         if let delay {
             request.startAtUnixNs = sync.clock.hubTime(at: .now.addingTimeInterval(delay / .seconds(1)))

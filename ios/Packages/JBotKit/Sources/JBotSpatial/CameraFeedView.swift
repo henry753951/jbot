@@ -44,7 +44,7 @@ final class CameraFeedUIView: UIView, @MainActor ARCoachingOverlayViewDelegate {
 
     init(owner: ARKitSpatialSession) {
         self.owner = owner
-        renderer = CameraRenderer(view: metalView, session: owner.session) { [bridge = owner.bridge] angle in
+        renderer = CameraRenderer(view: metalView, owner: owner) { [bridge = owner.bridge] angle in
             bridge.setViewRotationAngle(angle)
         }
         super.init(frame: .zero)
@@ -93,15 +93,16 @@ final class CameraFeedUIView: UIView, @MainActor ARCoachingOverlayViewDelegate {
 /// ARKit's own display transform.
 @MainActor
 private final class CameraRenderer: NSObject, MTKViewDelegate {
-    private let session: ARSession
+    private let owner: ARKitSpatialSession
+    private var session: ARSession { owner.session }
     private let renderer: YCbCrRenderer
     private let onRotationChange: (Double) -> Void
     private var reportedAngle: Double?
     private var checkedGeometryAngle: Double?
 
-    init?(view: MTKView, session: ARSession, onRotationChange: @escaping (Double) -> Void) {
+    init?(view: MTKView, owner: ARKitSpatialSession, onRotationChange: @escaping (Double) -> Void) {
         guard let renderer = YCbCrRenderer(view: view) else { return nil }
-        self.session = session
+        self.owner = owner
         self.renderer = renderer
         self.onRotationChange = onRotationChange
         super.init()
@@ -116,7 +117,10 @@ private final class CameraRenderer: NSObject, MTKViewDelegate {
         let viewport = view.bounds.size
         let (angle, transform) = displayTransform(frame, viewportSize: viewport, in: view)
         checkGeometry(transform, angle: angle, image: frame.capturedImage, viewport: viewport)
-        renderer.draw(frame.capturedImage, viewToImage: transform.inverted(), in: view)
+        let showMesh = owner.depthEnabled && !owner.isScanning && owner.state == .running &&
+            (owner.tracking == .tracking || owner.tracking == .noMap) && !owner.camera.isSwitchingMode
+        let feed: DepthFeed? = if showMesh, case .normal = frame.camera.trackingState { owner.depth } else { nil }
+        renderer.draw(frame.capturedImage, viewToImage: transform.inverted(), in: view, feed: feed, frame: frame)
     }
 
     /// Maps normalized image coordinates to normalized view coordinates,
@@ -186,6 +190,9 @@ final class YCbCrRenderer {
     private let commandQueue: any MTLCommandQueue
     private let pipeline: any MTLRenderPipelineState
     private let textureCache: CVMetalTextureCache
+    private let cameraWithDepth: (any MTLRenderPipelineState)?
+    private lazy var mesh = DepthRenderer(device: commandQueue.device)
+    private var wasShowingMesh = false
     /// Keeps the textures of frames the GPU may still read: one per drawable.
     private var texturesInFlight: [[CVMetalTexture]] = []
 
@@ -203,6 +210,8 @@ final class YCbCrRenderer {
         guard let cache, let pipeline = try? device.makeRenderPipelineState(descriptor: descriptor) else { return nil }
         self.commandQueue = commandQueue
         self.pipeline = pipeline
+        descriptor.depthAttachmentPixelFormat = .depth32Float
+        cameraWithDepth = try? device.makeRenderPipelineState(descriptor: descriptor)
         textureCache = cache
         view.device = device
         view.colorPixelFormat = .bgra8Unorm
@@ -212,23 +221,66 @@ final class YCbCrRenderer {
 
     /// `viewToImage` maps normalized view coordinates (0...1, top-left
     /// origin) to normalized image coordinates.
-    func draw(_ image: CVPixelBuffer, viewToImage: CGAffineTransform, in view: MTKView) {
+    func draw(
+        _ image: CVPixelBuffer,
+        viewToImage: CGAffineTransform,
+        in view: MTKView,
+        feed: DepthFeed? = nil,
+        frame: ARFrame? = nil,
+    ) {
         guard let planes = textures(for: image),
               let descriptor = view.currentRenderPassDescriptor,
               let drawable = view.currentDrawable,
-              let commandBuffer = commandQueue.makeCommandBuffer(),
-              let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: descriptor)
+              let commandBuffer = commandQueue.makeCommandBuffer()
         else { return }
+        // One tile pass for camera and mesh. No full-screen colour reload.
+        var cameraPipeline = pipeline
+        var overlay: DepthRenderer?
+        if let feed, let cameraWithDepth, let mesh {
+            wasShowingMesh = true
+            if mesh.update(feed: feed, frame: frame, imageToView: viewToImage.inverted()),
+               mesh.attachDepth(to: descriptor, color: drawable.texture)
+            {
+                cameraPipeline = cameraWithDepth
+                overlay = mesh
+            }
+        } else if wasShowingMesh {
+            mesh?.reset()
+            wasShowingMesh = false
+        }
+        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: descriptor) else { return }
         var matrix = Self.matrix(viewToImage)
-        encoder.setRenderPipelineState(pipeline)
+        encoder.setRenderPipelineState(cameraPipeline)
         encoder.setVertexBytes(&matrix, length: MemoryLayout<simd_float3x3>.size, index: 0)
         encoder.setFragmentTexture(CVMetalTextureGetTexture(planes[0]), index: 0)
         encoder.setFragmentTexture(CVMetalTextureGetTexture(planes[1]), index: 1)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        var retained = planes
+        if let overlay, let placeholder = CVMetalTextureGetTexture(planes[0]) {
+            var depth: (any MTLTexture)?
+            if let map = frame?.sceneDepth?.depthMap {
+                var wrapped: CVMetalTexture?
+                if CVMetalTextureCacheCreateTextureFromImage(
+                    nil, textureCache, map, nil, .r32Float, CVPixelBufferGetWidth(map), CVPixelBufferGetHeight(map),
+                    0, &wrapped,
+                ) == kCVReturnSuccess, let wrapped {
+                    retained.append(wrapped)
+                    depth = CVMetalTextureGetTexture(wrapped)
+                }
+            }
+            overlay.encode(
+                into: encoder,
+                color: drawable.texture,
+                scale: view.contentScaleFactor,
+                depth: depth,
+                placeholder: placeholder,
+                viewToImage: matrix,
+            )
+        }
         encoder.endEncoding()
         commandBuffer.present(drawable)
         commandBuffer.commit()
-        texturesInFlight.append(planes)
+        texturesInFlight.append(retained)
         if texturesInFlight.count > 3 {
             texturesInFlight.removeFirst()
         }

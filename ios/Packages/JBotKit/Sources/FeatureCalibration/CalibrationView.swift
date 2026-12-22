@@ -13,8 +13,8 @@ public struct CalibrationView: View {
     @State private var pendingStart: PendingStart?
     @Environment(\.dismiss) private var dismiss
 
-    public init(sync: SyncClient) {
-        _model = State(initialValue: CalibrationModel(sync: sync))
+    public init(sync: SyncClient, control: RobotControl) {
+        _model = State(initialValue: CalibrationModel(sync: sync, control: control))
     }
 
     public var body: some View {
@@ -73,18 +73,26 @@ public struct CalibrationView: View {
         Form {
             Section("Status") {
                 LabeledContent("Robot") {
-                    StatusLabel(
+                    if !model.control.summary.isRobotOnline {
+                        StatusLabel(
+                            model.control.summary.isConnected ? "Robot offline" : "Hub disconnected",
+                            tone: .negative,
+                        )
+                    } else if model.control.summary.isEstopped {
+                        StatusLabel("Emergency stop", tone: .negative)
+                    } else { StatusLabel(
                         model.status?.phase.title ?? String(localized: "Unknown"),
                         tone: model.status?.phase.tone ?? .neutral,
-                    )
+                    ) }
                 }
-                if let message = model.status?.message, !message.isEmpty {
+                if model.control.summary.isRobotOnline, let message = model.status?.message, !message.isEmpty {
                     Text(message)
                         .foregroundStyle(.secondary)
                 }
             }
 
-            if model.status?.phase == .succeeded {
+            WheelResponse(sync: model.sync, control: model.control)
+            if model.control.summary.isRobotOnline, model.status?.phase == .succeeded {
                 CalibrationResultSection(sync: model.sync)
             }
 
@@ -115,7 +123,10 @@ public struct CalibrationView: View {
             } header: {
                 Text("Start")
             } footer: {
-                if model.sync.state == .connected {
+                if model.control.summary.isEstopped { Text("Release the emergency stop before starting calibration.") }
+                else if model.sync.state == .connected,
+                        !model.control.summary.isRobotOnline { Text("Connect the robot to start calibration.") }
+                else if model.sync.state == .connected {
                     Text("Schedule a start, then strap the phone to the robot. The countdown stays on screen.")
                 } else {
                     Text(
@@ -186,5 +197,63 @@ extension JBCalibrationPhase {
         case .succeeded: .positive
         case .failed: .negative
         }
+    }
+}
+
+private struct WheelResponse: View {
+    let sync: SyncClient
+    let control: RobotControl
+    @State private var params: JBDriveParams?
+    @State private var reading: JBDriveObservation?
+
+    var body: some View {
+        Section {
+            Toggle("Adaptive trim", isOn: Binding(get: { params?.adaptiveTrim ?? false }, set: { enabled in
+                guard control.summary.isRobotOnline, var latest = sync.latest(Topics.driveParams) else { return }
+                latest.adaptiveTrim = enabled
+                sync.publish(Topics.driveParams, latest)
+            }))
+            .disabled(!control.summary.isRobotOnline || params == nil)
+            TimelineView(.periodic(from: .now, by: 0.25)) { timeline in
+                let now = sync.clock.hubTime(at: timeline.date)
+                if let reading, sync.clock.isSynchronized, reading.isRecent(for: control.summary, at: now) {
+                    LabeledContent(
+                        "Left / right",
+                        value: String(
+                            format: "%+.1f%% / %+.1f%%",
+                            (reading.leftRatio - 1) * 100,
+                            (reading.rightRatio - 1) * 100,
+                        ),
+                    )
+                    Text("\(reading.windows) samples · spread \(reading.spread * 100, specifier: "%.1f")%")
+                    if params?.adaptiveTrim == true, reading.leftTrim > 0 || reading.rightTrim > 0,
+                       reading.isRecent(for: control.summary, at: now, trim: true)
+                    {
+                        LabeledContent(
+                            "Latest forward trim · L / R",
+                            value: String(format: "%.1f%% / %.1f%%", reading.leftTrim * 100, reading.rightTrim * 100),
+                        )
+                    }
+                    if reading.checkCalibration {
+                        Label("Check wheel grip and phone mount.", systemImage: "exclamationmark.triangle")
+                    } else if reading.windows < 5 || reading.spread > 0.04 {
+                        Text("Waiting for consistent readings")
+                    } else if max(abs(reading.leftRatio - 1), abs(reading.rightRatio - 1)) > 0.08 {
+                        Text("Wheel response differs from the model.")
+                    } else {
+                        Text("Monitoring wheel response")
+                    }
+                } else {
+                    Text("Requires a calibrated phone mount and steady forward travel with tracking.")
+                }
+            }
+            .font(.subheadline)
+        } header: { Text("Wheel response") } footer: {
+            Text(
+                "Adaptive trim can reduce the faster wheel’s output above deadband by up to 4% during straight forward travel. It preserves the calibrated model.",
+            )
+        }
+        .task { for await value in sync.subscribe(Topics.driveParams) { params = value } }
+        .task { for await value in sync.subscribe(Topics.calibrationObservation) { reading = value } }
     }
 }

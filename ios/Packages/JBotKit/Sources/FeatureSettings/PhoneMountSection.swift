@@ -7,17 +7,17 @@ struct PhoneMountSection: View {
 
     var body: some View {
         SyncedStateSection(
-            "Phone Mount",
+            "Camera position and direction",
             topic: Topics.spatialPhoneMount,
             sync: sync,
-            footer: "Where the phone sits relative to the robot's centre of rotation. Written by calibration.",
+            footer: "Calibration fills these values. Measure from the robot’s turning centre. Positive values mean forward, left and turned left. Use negative values for backward, right or turned right.",
             isValid: { mount in
                 mount.forwardM.isFinite && mount.leftM.isFinite && mount.yawRad.isFinite
             },
         ) { mount in
-            NumberRow("Forward", value: mount.forwardM, unit: "m")
-            NumberRow("Left", value: mount.leftM, unit: "m")
-            NumberRow("Yaw", value: degrees(mount.yawRad), unit: "°")
+            NumberRow("Forward offset", value: mount.forwardM, unit: "m")
+            NumberRow("Left offset", value: mount.leftM, unit: "m")
+            NumberRow("Camera angle", value: degrees(mount.yawRad), unit: "°")
         }
     }
 

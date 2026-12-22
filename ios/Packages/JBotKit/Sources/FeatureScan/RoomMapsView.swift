@@ -29,12 +29,21 @@ public struct RoomMapsView: View {
                     }
                 } footer: {
                     if !spatial.maps.records.isEmpty {
-                        Text("The active map is how the robot knows where it is. Tap a map to switch to it.")
+                        Text("The checkmark shows the current map. Tap another map to switch.")
                     }
                 }
                 if spatial.maps.active != nil {
                     Section {
-                        Button("Stop Using Map") { spatial.activate(nil) }
+                        Button {
+                            spatial.activate(nil)
+                        } label: {
+                            Label("Stop Using Map", systemImage: "location.slash")
+                                .fontWeight(.medium)
+                                .foregroundStyle(.primary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -47,6 +56,7 @@ public struct RoomMapsView: View {
                     )
                 }
             }
+            .tint(.primary)
             .navigationTitle("Saved Maps")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -103,9 +113,9 @@ public struct RoomMapsView: View {
                 }
                 Spacer(minLength: Spacing.small)
                 if isActive {
-                    Image(systemName: "checkmark")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.tint)
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(.primary)
                         .accessibilityHidden(true)
                 }
             }

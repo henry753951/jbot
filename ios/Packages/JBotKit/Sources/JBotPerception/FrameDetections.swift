@@ -34,6 +34,24 @@ public struct FrameDetections: Sendable {
     public var inferenceTime: Duration
     /// When the result reached the phone.
     public var receivedAt: Date
+    var depth: DepthGrid?
+    var remoteCaptureTime: UInt64?
+
+    func located(in roomID: UUID, capturedAtUnixNs: UInt64) -> JBDetections? {
+        guard let depth, depth.roomID == roomID else { return nil }
+        var message = contract(capturedAtUnixNs: remoteCaptureTime ?? capturedAtUnixNs)
+        message.roomID = roomID.uuidString
+        message.detections = message.detections.compactMap { detection in
+            let box = detection.box
+            guard let position = depth.position(in: CGRect(
+                x: CGFloat(box.x), y: CGFloat(box.y), width: CGFloat(box.width), height: CGFloat(box.height),
+            )) else { return nil }
+            var located = detection
+            located.position = position
+            return located
+        }
+        return message
+    }
 
     public init(
         frameID: UInt64,
@@ -111,6 +129,7 @@ public struct FrameDetections: Sendable {
             inferenceTime: .microseconds(Int64(message.inferenceMs * 1000)),
             receivedAt: receivedAt,
         )
+        remoteCaptureTime = message.capturedAtUnixNs
     }
 }
 

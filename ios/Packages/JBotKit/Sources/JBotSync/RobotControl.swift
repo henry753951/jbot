@@ -4,6 +4,7 @@ import Observation
 /// Who the hub says is online, grouped by role, each group in connection order.
 public struct PresenceSummary: Equatable, Sendable {
     public var robot: JBPeer?
+    public var phone: JBPeer?
     public var services: [JBPeer] = []
     public var dashboards: [JBPeer] = []
     /// Phones other than this one.
@@ -12,6 +13,7 @@ public struct PresenceSummary: Equatable, Sendable {
     /// `selfName` is this phone's `Hello.client_name`, left out of `otherPhones`.
     public init(_ presence: JBPresence?, selfName: String) {
         for peer in presence?.peers ?? [] {
+            if peer.role == .phone, phone == nil { phone = peer }
             switch peer.role {
             case .robot where robot == nil: robot = peer
             case .service: services.append(peer)
@@ -51,6 +53,7 @@ public struct ControlSummary: Equatable, Sendable {
     public var mode: Mode
     public var presence: PresenceSummary
     public var isConnected: Bool
+    public private(set) var isPilotOnline = false
 
     /// `state` and `presence` are the latest retained values; they are
     /// ignored while not connected, since they may be stale.
@@ -60,6 +63,10 @@ public struct ControlSummary: Equatable, Sendable {
         guard isConnected, let state else {
             mode = .unknown
             return
+        }
+        if state.mode == .autonomous, state.hasPilot {
+            isPilotOnline = presence?.peers
+                .contains { $0.role == state.pilot.role && $0.name == state.pilot.name } == true
         }
         mode = switch state.mode {
         case .manual: .manual

@@ -17,6 +17,16 @@ struct ThermalFrameGateTests {
         #expect(admitted(thermalState: .fair) == 20)
     }
 
+    @Test func `fractional cadence`() {
+        for fps in [20, 24, 30] {
+            var gate = ThermalFrameGate(maxFPS: Double(fps))
+            let start = Date.now
+            let count = (0 ..< 60)
+                .count { gate.admits(start.addingTimeInterval(Double($0) / 30), thermalState: .nominal) }
+            #expect(count == fps * 2)
+        }
+    }
+
     @Test func `halves the rate while the phone runs hot`() {
         #expect(admitted(thermalState: .serious) == 10)
         #expect(admitted(thermalState: .critical) == 10)

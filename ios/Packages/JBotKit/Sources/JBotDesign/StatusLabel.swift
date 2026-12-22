@@ -6,7 +6,7 @@ public enum StatusTone: Sendable {
     case positive
     case negative
 
-    var color: Color {
+    public var color: Color {
         switch self {
         case .neutral: .secondary
         case .pending: .orange

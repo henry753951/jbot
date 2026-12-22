@@ -116,11 +116,26 @@ final class SimulatedRoomScan: RoomScan {
             element(.surface(.door), at: [1.2, 1.0, 1.6], yaw: .pi, size: [0.9, 2.0, 0]),
             element(.surface(.window), at: [-1.0, 1.4, -1.6], size: [1.2, 1.2, 0]),
             element(.surface(.opening), at: [-2.2, 1.0, 0.6], yaw: .pi / 2, size: [1.0, 2.0, 0]),
-            .init(kind: .surface(.floor), transform: floor, dimensions: [4.4, 3.2, 0]),
+            .init(
+                kind: .surface(.floor),
+                transform: floor,
+                dimensions: [4.4, 3.2, 0],
+                polygonCorners: [[-2.2, -1.6, 0], [2.2, -1.6, 0], [2.2, 1.6, 0], [-2.2, 1.6, 0]],
+            ),
             element(.object("sofa"), at: [-1.2, 0.4, 1.15], yaw: .pi, size: [2.0, 0.8, 0.8]),
             element(.object("table"), at: [0.9, 0.375, -1.05], size: [1.2, 0.75, 0.7]),
             element(.object("storage"), at: [1.95, 0.9, 0.2], yaw: -.pi / 2, size: [1.0, 1.8, 0.4]),
         ]
-        return RoomMapBuilder.roomMap(id: record.id, name: record.name, scannedAt: record.createdAt, elements: elements)
+        var map = RoomMapBuilder.roomMap(
+            id: record.id,
+            name: record.name,
+            scannedAt: record.createdAt,
+            elements: elements,
+        )
+        map.sections = [
+            RoomMapBuilder.section(.livingRoom, center: [-1, 0, 0.5]),
+            RoomMapBuilder.section(.diningRoom, center: [1, 0, -0.5]),
+        ]
+        return map
     }
 }

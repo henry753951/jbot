@@ -12,6 +12,12 @@ struct DriveParamsSection: View {
             topic: Topics.driveParams,
             sync: sync,
             footer: "Written by calibration. Changes apply to the robot as soon as you send them.",
+            prepare: { draft in
+                var value = draft
+                // The Calibration sheet owns adaptive trim, even while a settings draft is open.
+                if let latest = sync.latest(Topics.driveParams) { value.adaptiveTrim = latest.adaptiveTrim }
+                return value
+            },
             isValid: { params in
                 (0 ... 1).contains(params.maxDuty)
                     && (0 ..< 1).contains(params.leftDeadband)

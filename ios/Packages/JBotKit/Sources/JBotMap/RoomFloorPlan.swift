@@ -47,6 +47,7 @@ public struct RoomFloorPlan: Equatable, Sendable {
     public private(set) var openings: [Segment] = []
     /// Footprints of floor surfaces and of objects, as closed polygons.
     public private(set) var floors: [[SIMD2<Float>]] = []
+    public private(set) var objectNames: [String] = []
     public private(set) var objects: [[SIMD2<Float>]] = []
     /// Encloses walls, floors and objects; nil for an empty layout.
     public let bounds: MapBounds?
@@ -72,6 +73,7 @@ public struct RoomFloorPlan: Equatable, Sendable {
             }
         }
         for object in map.objects {
+            objectNames.append(object.category.replacingOccurrences(of: "_", with: " ").capitalized)
             let rotation = object.pose.simdOrientation
             // Objects stand upright: their footprint spans local x and z.
             objects.append(Self.footprint(
@@ -130,7 +132,16 @@ public struct MapViewport: Equatable, Sendable {
     /// The framing every live map uses: the room when there is one, otherwise
     /// the recent `trail` and the current `position`, all as (x, z).
     public init(framing plan: RoomFloorPlan?, trail: [SIMD2<Float>], position: SIMD2<Float>?, in size: CGSize) {
-        let bounds = plan?.bounds ?? MapBounds(position.map { trail + [$0] } ?? trail)
+        var bounds = plan?.bounds
+        if bounds == nil {
+            bounds = MapBounds(trail)
+            if let position {
+                bounds = MapBounds(
+                    lower: simd_min(bounds?.lower ?? position, position),
+                    upper: simd_max(bounds?.upper ?? position, position),
+                )
+            }
+        }
         self.init(fitting: bounds, in: size, margin: MapFit.margin, minimumSpan: MapFit.minimumSpan)
     }
 

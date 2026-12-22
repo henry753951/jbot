@@ -60,7 +60,8 @@ struct DetectionsOverlay: View {
         guard let detections, detections.frameID != hiddenFrameID, !detections.objects.isEmpty else {
             return String(localized: "None")
         }
-        return detections.objects.map(\.label).formatted(.list(type: .and))
+        return detections.objects.map(\.label)
+            .formatted(.list(type: .and))
     }
 
     /// A fixed colour per class, so a class keeps its colour from frame to frame.

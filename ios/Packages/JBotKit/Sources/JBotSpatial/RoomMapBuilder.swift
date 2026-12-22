@@ -23,7 +23,16 @@ public enum RoomMapBuilder {
         public var transform: simd_float4x4
         public var dimensions: SIMD3<Float>
 
-        public init(kind: Kind, transform: simd_float4x4, dimensions: SIMD3<Float>) {
+        /// Ordered corners in the surface's local plane.
+        public var polygonCorners: [SIMD3<Float>]
+
+        public init(
+            kind: Kind,
+            transform: simd_float4x4,
+            dimensions: SIMD3<Float>,
+            polygonCorners: [SIMD3<Float>] = [],
+        ) {
+            self.polygonCorners = polygonCorners
             self.kind = kind
             self.transform = transform
             self.dimensions = dimensions
@@ -42,6 +51,7 @@ public enum RoomMapBuilder {
                 surface.kind = kind
                 surface.pose = pose(element.transform)
                 surface.size = vector(element.dimensions)
+                surface.polygon = polygon(element.polygonCorners, in: element.transform)
                 map.surfaces.append(surface)
             case let .object(category):
                 var object = JBRoomObject()
@@ -56,12 +66,42 @@ public enum RoomMapBuilder {
 
     public static func roomMap(from room: CapturedRoom, id: UUID, name: String, scannedAt: Date) -> JBRoomMap {
         let surfaces = (room.walls + room.doors + room.windows + room.openings + room.floors).map {
-            Element(kind: .surface(surfaceKind($0.category)), transform: $0.transform, dimensions: $0.dimensions)
+            let kind = surfaceKind($0.category)
+            return Element(
+                kind: .surface(kind),
+                transform: $0.transform,
+                dimensions: $0.dimensions,
+                polygonCorners: kind == .floor ? $0.polygonCorners : [],
+            )
         }
         let objects = room.objects.map {
             Element(kind: .object(categoryName($0.category)), transform: $0.transform, dimensions: $0.dimensions)
         }
-        return roomMap(id: id, name: name, scannedAt: scannedAt, elements: surfaces + objects)
+        var map = roomMap(id: id, name: name, scannedAt: scannedAt, elements: surfaces + objects)
+        map.sections = room.sections.map { section($0.label, center: $0.center) }
+        return map
+    }
+
+    static func polygon(_ corners: [SIMD3<Float>], in transform: simd_float4x4) -> [JBVector3] {
+        corners.map { corner in
+            let world = transform * SIMD4(corner, 1)
+            return vector(SIMD3(world.x, world.y, world.z))
+        }
+    }
+
+    static func section(_ label: CapturedRoom.Section.Label, center: SIMD3<Float>) -> JBRoomSection {
+        var section = JBRoomSection()
+        section.label = switch label {
+        case .livingRoom: "living_room"
+        case .diningRoom: "dining_room"
+        case .bedroom: "bedroom"
+        case .bathroom: "bathroom"
+        case .kitchen: "kitchen"
+        case .unidentified: "unidentified"
+        @unknown default: "unidentified"
+        }
+        section.center = vector(center)
+        return section
     }
 
     public static func surfaceKind(_ category: CapturedRoom.Surface.Category) -> JBSurfaceKind {

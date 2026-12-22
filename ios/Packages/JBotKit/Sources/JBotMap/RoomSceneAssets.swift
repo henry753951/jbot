@@ -26,6 +26,7 @@ public final class RoomSceneAssets {
     struct Ground {
         var point: MeshResource
         var ring: MeshResource
+        var heading: MeshResource?
         /// One metre tall, standing on its base; scale it to the camera's height.
         var dropLine: MeshResource
     }
@@ -57,6 +58,11 @@ public final class RoomSceneAssets {
     private(set) lazy var ground = Ground(
         point: MeshResource.generateCylinder(height: 0.004, radius: 0.04),
         ring: MeshResource.generateCylinder(height: 0.003, radius: 0.055),
+        heading: {
+            var arrow = MeshData()
+            arrow.addFloorPolygon([[-0.05, -0.07], [0, -0.16], [0.05, -0.07]], height: 0.001)
+            return resource(arrow, named: "Camera heading")
+        }(),
         dropLine: MeshResource.generateBox(size: SIMD3(1, 1, 1)),
     )
     private var camera: Camera?
@@ -273,6 +279,8 @@ enum SceneLayer: Int32 {
     case floor
     case grid
     case shadow
+    case route
+    case routeMarkings
     case trail
     case ground
     case walls
@@ -291,6 +299,7 @@ enum SceneLayer: Int32 {
 /// takes the dashboard's category hues, muted towards the walls.
 struct ScenePalette: Equatable {
     var ink: Color.Resolved
+    var routeColors: [Color.Resolved]
     var accent: Color.Resolved
     var base: Color.Resolved
     var isDark: Bool
@@ -298,6 +307,7 @@ struct ScenePalette: Equatable {
 
     init(_ environment: EnvironmentValues) {
         ink = Color.primary.resolve(in: environment)
+        routeColors = FloorRoute.Condition.allCases.map { $0.color.resolve(in: environment) }
         accent = Color.accentColor.resolve(in: environment)
         base = Color(uiColor: .systemBackground).resolve(in: environment)
         isDark = environment.colorScheme == .dark
@@ -369,6 +379,12 @@ struct ScenePalette: Equatable {
         unlit(ink, opacity: MapInk.grid)
     }
 
+    func route(_ condition: FloorRoute.Condition) -> RealityKit.Material {
+        unlit(routeColors[condition.rawValue], opacity: 0.77)
+    }
+
+    var routeMarkings: RealityKit.Material { unlit(.init(red: 1, green: 1, blue: 1), opacity: 0.9) }
+
     var trail: RealityKit.Material {
         unlit(ink, opacity: MapInk.trail3D)
     }
@@ -392,7 +408,7 @@ struct ScenePalette: Equatable {
     }
 
     var groundPoint: RealityKit.Material {
-        unlit(blend(MapInk.glyphEdge), opacity: 1)
+        unlit(accent, opacity: 1)
     }
 
     var groundRing: RealityKit.Material {

@@ -16,6 +16,17 @@ struct PerceptionOptionsTests {
         #expect(options.frameQuality == 0.7)
     }
 
+    @Test func `separate local rate`() {
+        var config = JBPerceptionConfig()
+        config.backend = .onDevice
+        config.maxFps = 10
+        #expect(PerceptionOptions(config).maxFPS == 20)
+        config.onDeviceMaxFps = 45
+        #expect(PerceptionOptions(config).maxFPS == 30)
+        config.backend = .remote
+        #expect(PerceptionOptions(config).maxFPS == 10)
+    }
+
     @Test func `the phone caps the frame rate`() {
         var config = JBPerceptionConfig()
         config.maxFps = 30

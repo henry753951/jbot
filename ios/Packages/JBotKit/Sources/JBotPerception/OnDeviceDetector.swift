@@ -5,20 +5,20 @@ import os
 /// Lets frames through at most `maxFPS` times a second, by capture time.
 struct FrameRateGate {
     let maxFPS: Double
-    private var last: Date?
+    private var deadline: Date?
 
     init(maxFPS: Double) {
         self.maxFPS = maxFPS
     }
 
-    /// A tenth of an interval early still counts, so a 30 Hz camera is not
-    /// halved by timestamp jitter at 15 Hz.
+    /// Keep fractional periods across camera frames (20 predictions/s on a 30 Hz
+    /// source alternates two frames and one). Drop missed periods after a stall.
     mutating func admits(_ capturedAt: Date) -> Bool {
         let interval = 1 / maxFPS
-        if let last, capturedAt.timeIntervalSince(last) < interval * 0.9 {
-            return false
-        }
-        last = capturedAt
+        let due = deadline ?? capturedAt
+        let late = capturedAt.timeIntervalSince(due)
+        guard late >= -interval * 0.05 || late < -1 else { return false }
+        deadline = (late >= interval || late < -1 ? capturedAt : due).addingTimeInterval(interval)
         return true
     }
 }

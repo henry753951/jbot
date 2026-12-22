@@ -42,6 +42,24 @@ struct RoomMapBuilderTests {
         #expect(simd_distance(widthAxis, SIMD3(0, 0, -1)) < 1e-5)
     }
 
+    @Test func `polygon corners are rotated and translated into world coordinates`() throws {
+        var floor = simd_float4x4(simd_quatf(angle: -.pi / 2, axis: SIMD3(1, 0, 0)))
+        floor.columns.3 = [3, 1, -2, 1]
+        let element = RoomMapBuilder.Element(
+            kind: .surface(.floor),
+            transform: floor,
+            dimensions: [4, 2, 0],
+            polygonCorners: [[-2, -1, 0], [2, -1, 0], [0, 1, 0]],
+        )
+        let map = RoomMapBuilder.roomMap(id: id, name: "", scannedAt: scannedAt, elements: [element])
+        let floorSurface = try #require(map.surfaces.first)
+        let expected: [SIMD3<Float>] = [[1, 1, -1], [5, 1, -1], [3, 1, -3]]
+        #expect(floorSurface.polygon.count == expected.count)
+        for (point, target) in zip(floorSurface.polygon, expected) {
+            #expect(simd_distance(point.simd, target) < 1e-5)
+        }
+    }
+
     @Test func `objects keep category, centre and size`() throws {
         let sofa = RoomMapBuilder.Element(
             kind: .object("sofa"),

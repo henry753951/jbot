@@ -34,6 +34,17 @@ struct MapViewportTests {
         #expect(viewport.point(for: .zero) == CGPoint(x: 50, y: 100))
     }
 
+    @Test func `live position extends both axes of the trail without a plan`() {
+        let view = MapViewport(
+            framing: nil,
+            trail: [[1, 0], [3, 4]],
+            position: [-3, 6],
+            in: CGSize(width: 350, height: 350),
+        )
+        #expect(view.center == [0, 3])
+        #expect(view.scale == 50)
+    }
+
     @Test func `world(at:) inverts point(for:)`() throws {
         let bounds = try #require(MapBounds([SIMD2(-3, 2), SIMD2(1, 5)]))
         let viewport = MapViewport(fitting: bounds, in: CGSize(width: 390, height: 260), margin: 0.5, minimumSpan: 4)

@@ -3,30 +3,18 @@ import JBotSpatial
 import JBotSync
 import SwiftUI
 
-/// Hosts `content` with the robot's control centre in a panel attached to the
-/// leading edge. It opens through `isPresented` or a drag from the screen edge,
-/// follows the finger, and closes by dragging it back or tapping the dimmed
-/// content. `content` stays in place, dimmed and inert, with its HUD glass
-/// hidden so the panel's glass is the only layer.
+/// Swipe right from the left edge to open, or left across the panel to dismiss.
 public struct SidebarContainer<Content: View>: View {
     @Binding private var isPresented: Bool
     private let sync: SyncClient
     private let connector: HubConnector
     private let control: RobotControl
     private let spatial: any SpatialSession
-    private let onOpenSettings: () -> Void
+    private let onOpenConnection: () -> Void
     private let onOpenCalibration: () -> Void
     private let onScanRoom: (() -> Void)?
     private let onManageMaps: () -> Void
     private let content: Content
-
-    /// Horizontal finger travel of the current drag; zero when not dragging.
-    @State private var dragTranslation: CGFloat = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private let edgeDragWidth: CGFloat = 20
-    /// How far the panel may be stretched past its open width.
-    private let overshootLimit: CGFloat = 40
 
     /// `onScanRoom` is nil when this device cannot scan; the panel then says why.
     public init(
@@ -35,7 +23,7 @@ public struct SidebarContainer<Content: View>: View {
         connector: HubConnector,
         control: RobotControl,
         spatial: any SpatialSession,
-        onOpenSettings: @escaping () -> Void,
+        onOpenConnection: @escaping () -> Void,
         onOpenCalibration: @escaping () -> Void,
         onScanRoom: (() -> Void)?,
         onManageMaps: @escaping () -> Void,
@@ -46,7 +34,7 @@ public struct SidebarContainer<Content: View>: View {
         self.connector = connector
         self.control = control
         self.spatial = spatial
-        self.onOpenSettings = onOpenSettings
+        self.onOpenConnection = onOpenConnection
         self.onOpenCalibration = onOpenCalibration
         self.onScanRoom = onScanRoom
         self.onManageMaps = onManageMaps
@@ -54,67 +42,60 @@ public struct SidebarContainer<Content: View>: View {
     }
 
     public var body: some View {
-        GeometryReader { geometry in
-            let panelWidth = min(360, geometry.size.width * 0.82)
-            // In landscape the glass also covers the leading safe area, so it
-            // has that much further to travel.
-            let travel = panelWidth + geometry.safeAreaInsets.leading
-            let progress = progress(travel: travel)
-            let reveal = min(max(progress, 0), 1)
+        InteractivePanel(isPresented: $isPresented, content: content, panel: ControlCentrePanel(
+            onClose: { isPresented = false },
+            sync: sync,
+            connector: connector,
+            control: control,
+            spatial: spatial,
+            isVisible: isPresented,
+            onOpenConnection: onOpenConnection,
+            onOpenCalibration: onOpenCalibration,
+            onScanRoom: onScanRoom,
+            onManageMaps: onManageMaps,
+        ))
+    }
+}
 
-            ZStack(alignment: .leading) {
+/// Keep high-frequency gesture updates local to the presentation layer.
+private struct InteractivePanel<Content: View, Panel: View>: View {
+    @Binding var isPresented: Bool
+    let content: Content
+    let panel: Panel
+    @State private var previousTranslation: CGFloat = 0
+    @State private var interactiveReveal: CGFloat?
+    @State private var anchor: CGFloat = 0.5
+    @State private var bend: CGFloat = 1
+    @State private var lastDragTime: Date?
+    @GestureState private var touching = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { geometry in
+            let reveal = interactiveReveal ?? (isPresented ? 1 : 0)
+            ZStack {
                 content
-                    .hudChromeHidden(reveal > 0)
+                    .hudChromeHidden(isPresented || interactiveReveal != nil)
                     .allowsHitTesting(!isPresented)
                     .accessibilityHidden(isPresented)
-
-                Color.black
-                    .opacity(0.45 * reveal)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(isPresented)
-                    .onTapGesture { isPresented = false }
-                    .accessibilityHidden(true)
-
-                ControlCentrePanel(
-                    sync: sync,
-                    connector: connector,
-                    control: control,
-                    spatial: spatial,
-                    isVisible: reveal > 0,
-                    onOpenSettings: {
-                        isPresented = false
-                        onOpenSettings()
-                    },
-                    onOpenCalibration: {
-                        isPresented = false
-                        onOpenCalibration()
-                    },
-                    onScanRoom: onScanRoom.map { scan in
-                        {
-                            isPresented = false
-                            scan()
-                        }
-                    },
-                    onManageMaps: {
-                        isPresented = false
-                        onManageMaps()
-                    },
-                )
-                .frame(width: panelWidth + stretch(progress: progress, travel: travel))
-                .offset(x: reduceMotion ? 0 : (min(progress, 1) - 1) * travel)
-                .opacity(reduceMotion ? reveal : (reveal > 0 ? 1 : 0))
-                .gesture(dragGesture(travel: travel))
+                EdgePanel(reveal: reveal, anchor: anchor, bend: bend) {
+                    panel
+                }
+                // Cancel a pending row press as soon as its horizontal pan takes over.
+                .environment(\.colorScheme, .dark)
+                .disabled(interactiveReveal != nil)
+                .allowsHitTesting(isPresented)
                 .accessibilityHidden(!isPresented)
                 .accessibilityAddTraits(.isModal)
                 .accessibilityAction(.escape) { isPresented = false }
-
-                if !isPresented {
-                    Color.clear
-                        .frame(width: edgeDragWidth)
-                        .contentShape(.rect)
-                        .gesture(dragGesture(travel: travel))
-                        .ignoresSafeArea()
-                        .accessibilityHidden(true)
+            }
+            .contentShape(.rect)
+            .simultaneousGesture(swipe(in: geometry.size))
+            .onChange(of: touching) { _, active in
+                // The system can cancel an edge gesture without calling onEnded.
+                if !active, interactiveReveal != nil {
+                    lastDragTime = nil
+                    withAnimation(Motion.panel(reduceMotion: reduceMotion)) { interactiveReveal = nil }
                 }
             }
         }
@@ -122,38 +103,58 @@ public struct SidebarContainer<Content: View>: View {
         .sensoryFeedback(.impact(weight: .light), trigger: isPresented) { _, presented in presented }
     }
 
-    /// 0 when hidden, 1 when fully shown; above 1 while pulled past open.
-    private func progress(travel: CGFloat) -> CGFloat {
-        let base: CGFloat = isPresented ? 1 : 0
-        return max(base + dragTranslation / travel, 0)
-    }
-
-    /// Extra width while pulled past open, resisting like a rubber band.
-    private func stretch(progress: CGFloat, travel: CGFloat) -> CGFloat {
-        guard progress > 1, !reduceMotion else { return 0 }
-        let overshoot = (progress - 1) * travel
-        return overshootLimit * (1 - 1 / (overshoot * 0.55 / overshootLimit + 1))
-    }
-
-    private func dragGesture(travel: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 10)
+    private func swipe(in size: CGSize) -> some Gesture {
+        let travel = max(size.width, 1)
+        return DragGesture(minimumDistance: 12)
+            .updating($touching) { _, active, _ in active = true }
             .onChanged { value in
-                dragTranslation = value.translation.width
+                let dx = value.translation.width
+                if interactiveReveal == nil {
+                    guard abs(dx) > 1.6 * abs(value.translation.height) else { return }
+                    if isPresented {
+                        guard dx < 0 else { return }
+                    } else {
+                        // Leave the map and camera ruler free to pan outside the bezel.
+                        let edge: CGFloat = value.startLocation.y > size.height * 0.66 ? Spacing.large : 28
+                        guard dx > 0, value.startLocation.x <= edge else { return }
+                    }
+                    previousTranslation = 0
+                    bend = 0
+                }
+                let elapsed = value.time.timeIntervalSince(lastDragTime ?? value.time)
+                lastDragTime = value.time
+                // Smooth only the deformation. Progress stays locked to the finger,
+                // even if it changes direction halfway through the gesture.
+                let speed = value.velocity.width / travel
+                let blend = CGFloat(1 - exp(-max(0, elapsed) / 0.065))
+                let target = 1.32 * tanh(speed * 2.4)
+                bend += (target - bend) * blend
+                anchor = value.location.y / max(size.height, 1)
+                // Consume overscroll on every sample so a reversal has no dead zone.
+                let delta = (dx - previousTranslation) / travel
+                previousTranslation = dx
+                let progress = interactiveReveal ?? (isPresented ? 1 : 0)
+                interactiveReveal = min(1, max(0, progress + delta))
             }
             .onEnded { value in
-                let current = min(progress(travel: travel), 1)
-                let projected = current + (value.predictedEndTranslation.width - value.translation.width) / travel
+                guard let reveal = interactiveReveal else { return }
+                lastDragTime = nil
+                let speed = value.velocity.width / travel
+                let projected = reveal + min(0.42, max(-0.42, speed * 0.16))
                 let opens = projected > 0.5
-                let remaining = (opens ? 1 : 0) - current
-                let velocity = abs(remaining) > 0.01 ? value.velocity.width / travel / remaining : 0
-                // Keeps the container's implicit spring from replacing this velocity-matched one.
+                let remaining = (opens ? 1 : 0) - reveal
+                let velocity = abs(remaining) > 0.01 ? speed / remaining : 0
                 var transaction = Transaction(
-                    animation: Motion.panelSettle(reduceMotion: reduceMotion, initialVelocity: velocity),
+                    animation: Motion.panelSettle(
+                        reduceMotion: reduceMotion,
+                        initialVelocity: min(max(velocity, 0), 8),
+                        speed: abs(speed),
+                    ),
                 )
                 transaction.disablesAnimations = true
                 withTransaction(transaction) {
                     isPresented = opens
-                    dragTranslation = 0
+                    interactiveReveal = nil
                 }
             }
     }

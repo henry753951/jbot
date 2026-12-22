@@ -8,6 +8,7 @@ import SwiftUI
 /// releasing it takes a deliberate press and hold.
 struct EstopControl: View {
     let control: RobotControl
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var isSending = false
     @State private var error: String?
     @State private var engageTaps = 0
@@ -57,14 +58,12 @@ struct EstopControl: View {
             } icon: {
                 Image(systemName: "exclamationmark.octagon.fill")
             }
-            .font(.headline)
+            .font(.system(.title3, design: .rounded, weight: .bold))
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .frame(maxWidth: .infinity, minHeight: 44)
+            .frame(maxWidth: .infinity, minHeight: verticalSizeClass == .compact ? 48 : 60)
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: Radius.inset))
-        .controlSize(.large)
+        .buttonStyle(EmergencyButtonStyle())
         .tint(.red)
         .disabled(!isEnabled)
         .accessibilityHint(Text("Stops the robot’s motors immediately."))
@@ -95,7 +94,7 @@ struct EstopControl: View {
         }
         .padding(Spacing.large)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.red.opacity(0.12), in: .rect(cornerRadius: Radius.inset, style: .continuous))
+        .background(.red.opacity(0.12), in: .rect(cornerRadius: Radius.panel, style: .continuous))
     }
 
     private func detail(by sender: JBSender?, reason: String) -> String {
@@ -173,5 +172,23 @@ private struct HoldToReleaseButton: View {
             } message: {
                 Text("The robot returns to Manual and can move again.")
             }
+    }
+}
+
+private struct EmergencyButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.white)
+            .background {
+                RoundedRectangle(cornerRadius: Radius.inset, style: .continuous)
+                    .fill(Color.red.gradient)
+                    .brightness(-0.1)
+            }
+            .brightness(configuration.isPressed ? -0.1 : 0)
+            .opacity(enabled ? 1 : 0.55)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
+            .animation(Motion.selection(reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 }

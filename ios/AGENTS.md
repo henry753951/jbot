@@ -40,7 +40,7 @@ through closures and bindings (see `App/JBotApp.swift`).
 | Map ink (walls, trail, glyph opacities) | `MapInk` in `JBotDesign/Tokens.swift`                    |
 | Plain text that hides with the HUD     | `.hudChrome()`; hide all HUD glass with `.hudChromeHidden(_:)` (`JBotDesign/HUDChrome.swift`) |
 | Full-height panel on the leading edge  | `EdgePanel` in `JBotDesign/EdgePanel.swift`               |
-| Screen pushed back behind a sheet      | `.recedesWhenPresenting(_:)` in `JBotDesign/Recede.swift`, applied before `.sheet` |
+| Sheet presentation over camera | Native `.sheet` on the stable root in `App/JBotApp.swift`; let UIKit animate the presenter |
 | Rotation lock                          | `OrientationLock` in `JBotDesign/OrientationLock.swift` (owned by `App/AppDelegate.swift`) |
 | Pick one of a few modes                | `GlassSegmentedPicker` in `JBotDesign/GlassSegmentedPicker.swift` |
 | Status line with a coloured dot        | `StatusLabel` in `JBotDesign/StatusLabel.swift`           |
@@ -49,14 +49,18 @@ through closures and bindings (see `App/JBotApp.swift`).
 | Hub time (`*_unix_ns` fields, schedules) | `sync.clock.hubTime(at:)` / `date(atHubTime:)` (`JBotSync/HubClock.swift`) |
 | Hub address, saved across launches     | `HubEndpoint`, `.saved()` / `.save()` in `JBotSync/HubEndpoint.swift` |
 | Find hubs on the local network         | `HubDiscovery`: `BonjourHubDiscovery` on device, `SimulatedHubDiscovery` in tests and previews (`JBotSync/`) |
+| Open hub settings directly             | `ConnectionSheet` in `FeatureSettings/HubSection.swift` |
 | Which hub to connect to, link status   | `HubConnector` (`choose(_:)`, `status`, `browse`) in `JBotSync/HubConnector.swift`; owns `sync.connect` |
 | Hub access token: current hub, set it  | `HubConnector.hubKey`, `hasToken`, `setToken(_:)`; `status` is `.tokenRequired` / `.tokenRejected` when the hub refuses |
 | Store access tokens per hub            | `HubTokenStore`: `KeychainHubTokenStore` in the app, `InMemoryHubTokenStore` in tests and previews (`JBotSync/HubTokenStore.swift`) |
 | Robot mode, e-stop, who is online      | `RobotControl` (`summary`, `engageEstop()`, `setAutonomous(pilot:)`) and `ControlSummary` / `PresenceSummary` in `JBotSync/RobotControl.swift` |
+| Current motor activity and fresh wheel estimates | `RobotActivity`, `WheelAction`, `JBDriveObservation.isRecent` in `JBotSync/RobotActivity.swift` |
 | Edit a synced state message in a form  | `SyncedStateSection` and `NumberRow` in `FeatureSettings/SyncedStateSection.swift` |
-| Grouped rows in the control centre     | `PanelSection`, `RowGroup`, `PanelRow`, `ActionRow` in `FeatureSidebar/ControlCentrePanel.swift` |
+| Grouped rows in the control centre     | `PanelSection`, `RowGroup`, `PanelRow` in `FeatureSidebar/ControlCentrePanel.swift` |
 | Peer display name, round-trip label    | `PeerName`, `RoundTrip` in `FeatureSidebar/ControlRows.swift` |
 | Fake hub in tests                      | `InMemoryTransport`, `InMemoryDatagramTransport`, `HubPeer` (`nextFrame`, `nextTimeSync`, `rejectToken`) in `Tests/JBotSyncTests/` |
+| Wheel and controller diagnostics | `RobotDiagnostics` in `FeatureSidebar/RobotDiagnostics.swift` |
+| Optional depth HUD and live surface | `SpatialSession.sampleDepth()`, `DepthGrid`, `DepthMesh`, `DepthRenderer`, `DepthShader`, `SurfaceMap` in `JBotSpatial/` |
 | Device pose and tracking state         | `PoseSource` / `DevicePose` in `JBotSpatial/`             |
 | Pose in the simulator or without a map | `SimulatedPoseSource` in `JBotSpatial/SimulatedPoseSource.swift` |
 | Session state, tracking, active map, scanning | `SpatialSession` (`JBotSpatial/SpatialSession.swift`); `ARKitSpatialSession` on device, `SimulatedSpatialSession` in the simulator (picked in `App/JBotApp.swift`) |
@@ -75,6 +79,7 @@ through closures and bindings (see `App/JBotApp.swift`).
 | Fan a value out to several streams     | `Broadcast` in `JBotSpatial/Broadcast.swift`              |
 | Small status capsule over the camera   | `StatusChip` in `JBotDesign/StatusChip.swift`             |
 | Floor plan geometry, world-to-view fit | `RoomFloorPlan`, `MapViewport(framing:…)` in `JBotMap/RoomFloorPlan.swift` |
+| Room-filtered route and camera projection | `FloorRoute` in `JBotMap/FloorRoute.swift` |
 | 3D walls, cut-outs, objects of a room  | `RoomGeometry` in `JBotMap/RoomGeometry.swift`            |
 | 3D room view (orbit, zoom, follow)     | `RoomMap3DView(source:assets:camera:showsCameraView:)`, one `RoomSceneAssets` per screen, `MapCamera` to remember the view (`JBotMap/`) |
 | Avoid the first-show stall of the 3D map | `RoomMapWarmUp(source:assets:after:)` in `JBotMap/RoomMapWarmUp.swift`, placed once on the screen that shows the map |

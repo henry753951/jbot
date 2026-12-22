@@ -13,29 +13,33 @@ struct ModeRow: View {
 
     var body: some View {
         let summary = control.summary
-        PanelRow(title: "Mode", systemImage: "steeringwheel") {
-            if summary.modeLock == nil {
-                Menu {
-                    menuItems(summary)
-                } label: {
-                    HStack(spacing: Spacing.xSmall) {
+        if summary.modeLock == nil {
+            Menu {
+                menuItems(summary)
+            } label: {
+                PanelRow(title: "Mode", systemImage: "steeringwheel") {
+                    HStack(spacing: Spacing.small) {
                         Text(modeTitle(summary.mode))
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.footnote.weight(.semibold))
                             .accessibilityHidden(true)
                     }
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(.primary)
                 }
-                .menuOrder(.fixed)
-                .disabled(isSending)
-                .accessibilityLabel(Text("Mode"))
-                .accessibilityValue(Text(modeTitle(summary.mode)))
-            } else {
+                .fontWeight(.medium)
+            }
+            .tint(.primary)
+            .buttonStyle(RowButtonStyle())
+            .menuOrder(.fixed)
+            .disabled(isSending)
+            .accessibilityLabel(Text("Mode"))
+            .accessibilityValue(Text(modeTitle(summary.mode)))
+        } else {
+            PanelRow(title: "Mode", systemImage: "steeringwheel") {
                 Text(modeTitle(summary.mode))
             }
         }
         if case let .autonomous(pilot) = summary.mode {
-            RowDivider()
             PanelRow(title: "Pilot", systemImage: "point.3.connected.trianglepath.dotted") {
                 Text(pilot.map { PeerName.of($0, selfName: control.selfName) } ?? String(localized: "Unknown"))
             }
@@ -120,19 +124,16 @@ struct OnlineRows: View {
             }
         }
         ForEach(presence.services, id: \.connectedAtUnixNs) { peer in
-            RowDivider()
             PanelRow(verbatim: peer.name, systemImage: "cpu") {
                 RoundTrip(peer: peer)
             }
         }
         ForEach(presence.dashboards, id: \.connectedAtUnixNs) { peer in
-            RowDivider()
             PanelRow(title: "Dashboard", systemImage: "macwindow") {
                 RoundTrip(peer: peer)
             }
         }
         ForEach(presence.otherPhones, id: \.connectedAtUnixNs) { peer in
-            RowDivider()
             PanelRow(verbatim: peer.name, systemImage: "iphone") {
                 RoundTrip(peer: peer)
             }

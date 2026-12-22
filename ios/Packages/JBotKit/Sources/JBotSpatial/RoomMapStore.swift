@@ -1,5 +1,6 @@
 import Foundation
 import JBotContracts
+import RoomPlan
 import SwiftProtobuf
 
 public struct RoomMapRecord: Codable, Hashable, Identifiable, Sendable {
@@ -26,6 +27,8 @@ public struct RoomMapRecord: Codable, Hashable, Identifiable, Sendable {
 public struct RoomMapStore: Sendable {
     public enum StoreError: Error, Equatable {
         case notFound(UUID)
+        case incompleteLibrary
+        case invalidLayout(UUID)
     }
 
     public let directory: URL
@@ -50,12 +53,33 @@ public struct RoomMapStore: Sendable {
 
     /// All complete maps, newest first.
     public func records() throws -> [RoomMapRecord] {
-        guard FileManager.default.fileExists(atPath: directory.path(percentEncoded: false)) else { return [] }
-        let entries = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-        return entries
-            .filter { !$0.lastPathComponent.hasPrefix(Self.stagingPrefix) }
+        try mapDirectories()
             .compactMap { try? record(at: $0) }
             .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    private func mapDirectories() throws -> [URL] {
+        do {
+            return try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+                .filter { UUID(uuidString: $0.lastPathComponent) != nil }
+        } catch CocoaError.fileReadNoSuchFile {
+            return []
+        }
+    }
+
+    @concurrent
+    func snapshot(of records: [RoomMapRecord]) async throws -> JBRoomLibrary {
+        let directories = try mapDirectories()
+        guard Set(directories.map(\.lastPathComponent)) == Set(records.map(\.id.uuidString)) else {
+            throw StoreError.incompleteLibrary
+        }
+        var library = JBRoomLibrary()
+        library.maps = try records.map { record in
+            var map = try layout(for: record.id)
+            map.name = record.name
+            return map
+        }
+        return library
     }
 
     public func save(_ record: RoomMapRecord, worldMap: Data, layout: JBRoomMap, room: Data?) throws {
@@ -82,8 +106,24 @@ public struct RoomMapStore: Sendable {
     }
 
     public func layout(for id: UUID) throws -> JBRoomMap {
-        let data = try Data(contentsOf: existingMapDirectory(id).appending(path: Self.layoutFile))
-        return try JBRoomMap(serializedBytes: data)
+        let directory = try existingMapDirectory(id)
+        let data = try Data(contentsOf: directory.appending(path: Self.layoutFile))
+        var layout = try JBRoomMap(serializedBytes: data)
+        guard layout.id == id.uuidString else { throw StoreError.invalidLayout(id) }
+        // Older layouts lack both fields. The optional local capture can restore
+        // them without changing the scan timestamp or reordering annotation keys.
+        guard layout.sections.isEmpty,
+              layout.surfaces.allSatisfy(\.polygon.isEmpty),
+              let capture = try? Data(contentsOf: directory.appending(path: Self.roomFile)),
+              let room = try? JSONDecoder().decode(CapturedRoom.self, from: capture) else { return layout }
+        layout.sections = room.sections.map { RoomMapBuilder.section($0.label, center: $0.center) }
+        let floors = layout.surfaces.indices.filter { layout.surfaces[$0].kind == .floor }
+        if floors.count == room.floors.count {
+            for (index, floor) in zip(floors, room.floors) {
+                layout.surfaces[index].polygon = RoomMapBuilder.polygon(floor.polygonCorners, in: floor.transform)
+            }
+        }
+        return layout
     }
 
     public func rename(_ id: UUID, to name: String) throws -> RoomMapRecord {
@@ -111,6 +151,9 @@ public struct RoomMapStore: Sendable {
     }
 
     private func record(at directory: URL) throws -> RoomMapRecord {
-        try JSONDecoder().decode(RoomMapRecord.self, from: Data(contentsOf: directory.appending(path: Self.recordFile)))
+        let data = try Data(contentsOf: directory.appending(path: Self.recordFile))
+        let record = try JSONDecoder().decode(RoomMapRecord.self, from: data)
+        guard directory.lastPathComponent == record.id.uuidString else { throw StoreError.incompleteLibrary }
+        return record
     }
 }

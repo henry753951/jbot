@@ -260,3 +260,70 @@ struct RobotControlTests {
         client.disconnect()
     }
 }
+
+extension ControlSummaryTests {
+    @Test func `drive activity follows wheel output including stopped and missing samples`() {
+        var state = JBDriveState()
+        #expect(WheelAction(state) == .unavailable)
+        state.applied = JBWheelDuty()
+        #expect(WheelAction(state) == .idle)
+        state.applied.left = 0.2
+        #expect(WheelAction(state) == .turning)
+        state.applied.right = 0.3
+        #expect(WheelAction(state) == .forward)
+        state.applied.left = -0.2
+        #expect(WheelAction(state) == .turning)
+        state.applied.right = -0.2
+        #expect(WheelAction(state) == .reverse)
+        state.timedOut = true
+        #expect(WheelAction(state) == .timeout)
+    }
+
+    @Test func `scheduling and fitting extend beyond exclusive calibration mode`() {
+        let manual = summary(controlState(.manual))
+        var status = JBCalibrationStatus()
+        status.phase = .scheduled
+        #expect(RobotActivity(control: manual, calibration: status, wheels: nil) == .scheduled)
+        #expect(RobotActivity(control: manual, calibration: status, wheels: .forward) == .manual(.forward))
+        status.phase = .running
+        status.progress = 0.42
+        let recording = summary(controlState(.calibration))
+        #expect(RobotActivity(control: recording, calibration: status, wheels: .turning) == .calibrating(0.42))
+        status.progress = 1
+        #expect(RobotActivity(control: manual, calibration: status, wheels: .idle) == .fitting)
+        status.phase = .succeeded
+        #expect(RobotActivity(control: manual, calibration: status, wheels: .idle) == .manual(.idle))
+    }
+
+    @Test func `disconnection and emergency stop override stale telemetry`() {
+        var status = JBCalibrationStatus()
+        status.phase = .scheduled
+        let offline = summary(controlState(.manual), connected: false)
+        let stop = summary(controlState(.estopped))
+        #expect(RobotActivity(control: offline, calibration: status, wheels: .forward) == .offline)
+        #expect(RobotActivity(control: stop, calibration: status, wheels: .forward) == .emergencyStop)
+        var auto = controlState(.autonomous)
+        auto.pilot = sender(.service, "other")
+        #expect(RobotActivity(control: summary(auto), calibration: nil, wheels: .reverse) == .pilotOffline)
+        auto.pilot = sender(.service, "inference")
+        #expect(RobotActivity(control: summary(auto), calibration: nil, wheels: .reverse) == .autonomous(.reverse))
+    }
+
+    @Test func `trim and traction prompts expire on their own clocks and on robot replacement`() {
+        let control = summary(controlState(.manual))
+        var data = JBDriveObservation()
+        data.capturedAtUnixNs = 100
+        data.windows = 5
+        #expect(data.isRecent(for: control, at: 1_500_000_099, trim: true))
+        #expect(!data.isRecent(for: control, at: 1_500_000_100, trim: true))
+        #expect(data.isRecent(for: control, at: 1_500_000_100))
+        #expect(!data.isRecent(for: control, at: 30_000_000_100))
+        #expect(!data.isRecent(for: control, at: 99))
+        #expect(!data.isRecent(for: summary(nil, connected: false), at: 200))
+        var replacement = peer(.robot, "jetbot")
+        let noPhone = summary(controlState(.manual), presence(replacement))
+        #expect(!data.isRecent(for: noPhone, at: 200))
+        replacement.connectedAtUnixNs = 150
+        #expect(!data.isRecent(for: summary(controlState(.manual), presence(replacement, peer(.phone, "me"))), at: 200))
+    }
+}

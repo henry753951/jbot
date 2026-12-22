@@ -32,6 +32,7 @@ final class ARSessionBridge: NSObject, ARSessionDelegate, CaptureFrameSink, Send
 
     private struct State {
         var machine = TrackingStateMachine()
+        var roomID: UUID?
         var reported: (TrackingState, TrackingIssue?)?
         var viewRotationAngle: Double?
         var hasLoggedFirstFrame = false
@@ -51,9 +52,10 @@ final class ARSessionBridge: NSObject, ARSessionDelegate, CaptureFrameSink, Send
 
     /// Updates map state before the session runs with a new configuration;
     /// the next frame reports its tracking state afresh.
-    func updateMap(_ change: (inout TrackingStateMachine) -> Void) {
+    func updateMap(roomID: UUID? = nil, _ change: (inout TrackingStateMachine) -> Void) {
         state.withLock {
             change(&$0.machine)
+            $0.roomID = roomID
             $0.reported = nil
         }
     }
@@ -114,6 +116,7 @@ final class ARSessionBridge: NSObject, ARSessionDelegate, CaptureFrameSink, Send
                 tracking: tracking,
                 capturedAt: capturedAt,
                 lens: lens,
+                roomID: tracking == .tracking ? state.roomID : nil,
             )
             state.lastPose = pose
             return (
@@ -137,6 +140,7 @@ final class ARSessionBridge: NSObject, ARSessionDelegate, CaptureFrameSink, Send
                 tracking: pose.tracking,
                 capturedAt: capturedAt,
                 viewRotationAngle: angle,
+                depth: pose.roomID.flatMap { DepthGrid.sample(frame, angle: angle ?? 90, roomID: $0) },
             ))
         }
         if let change {

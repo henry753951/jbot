@@ -12,6 +12,7 @@ import Synchronization
 /// (feed, publishing, inference) runs on them.
 final class SimulatedCamera: Sendable {
     let frames = Broadcast<CameraFrame>()
+    let depthEnabled = Mutex(false)
     static let sensorSize = CGSize(width: 1920, height: 1440)
     /// An iPhone wide camera at 1920 × 1440, as `SimulatedPoseSource` uses.
     static let intrinsics = simd_float3x3(
@@ -92,7 +93,10 @@ final class SimulatedCamera: Sendable {
             cameraTransform: pose?.transform ?? matrix_identity_float4x4,
             tracking: pose?.tracking ?? .noMap,
             capturedAt: .now,
-            viewRotationAngle: viewRotationAngle,
+            viewRotationAngle: angle,
+            depth: depthEnabled.withLock { $0 } ? pose.flatMap { pose in
+                pose.roomID.map { DepthGrid.simulated(angle: angle, transform: pose.transform, roomID: $0) }
+            } : nil,
         )
     }
 

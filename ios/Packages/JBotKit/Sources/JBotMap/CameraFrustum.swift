@@ -2,6 +2,21 @@ import Foundation
 import JBotSpatial
 import simd
 
+public extension DevicePose {
+    /// A display-only comparison. Use the last displayed pose as the reference so slow movement accumulates.
+    func matchesMapPose(_ next: DevicePose) -> Bool {
+        guard tracking == next.tracking,
+              simd_distance_squared(position, next.position) < 0.003 * 0.003,
+              abs(simd_dot(orientation.vector, next.orientation.vector)) > cos(Float(0.004))
+        else { return false }
+        switch (lens, next.lens) {
+        case (nil, nil): return true
+        case let (a?, b?): return a.isClose(to: b)
+        default: return false
+        }
+    }
+}
+
 /// The camera's view as a pyramid from its lens along -z, in ARKit camera axes
 /// (+x along the sensor's long side, +y up in landscape). With a pose it lands
 /// in the room map frame exactly where the camera is, at its true height and

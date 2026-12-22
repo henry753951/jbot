@@ -72,6 +72,7 @@ private struct RootView: View {
     let orientationLock: OrientationLock
 
     @State private var isSidebarPresented = false
+    @State private var isConnectionPresented = false
     @State private var isSettingsPresented = false
     @State private var isCalibrationPresented = false
     @State private var isMapsPresented = false
@@ -86,12 +87,13 @@ private struct RootView: View {
             connector: connector,
             control: control,
             spatial: spatial,
-            onOpenSettings: { isSettingsPresented = true },
+            onOpenConnection: { isConnectionPresented = true },
             onOpenCalibration: { isCalibrationPresented = true },
             onScanRoom: scanRoom,
             onManageMaps: { isMapsPresented = true },
         ) {
             HomeView(
+                sync: sync,
                 spatial: spatial,
                 perception: perception,
                 robotAlert: control.alert,
@@ -102,7 +104,12 @@ private struct RootView: View {
                 CameraFeed(spatial: spatial, isActive: isShown && !isScanPresented)
             }
         }
-        .recedesWhenPresenting(isSettingsPresented || isCalibrationPresented || isMapsPresented)
+        // UIKit owns the interactive transition, including the presenting camera.
+        .sheet(isPresented: $isConnectionPresented) {
+            ConnectionSheet(connector: connector, sync: sync)
+                .presentationBackground(Color(uiColor: .systemGroupedBackground))
+                .presentationDragIndicator(.visible)
+        }
         .sheet(isPresented: $isSettingsPresented) {
             SettingsView(
                 sync: sync,
@@ -111,11 +118,12 @@ private struct RootView: View {
                 perception: perception,
                 orientationLock: orientationLock,
             )
+            .presentationBackground(Color(uiColor: .systemGroupedBackground))
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $isCalibrationPresented) {
-            CalibrationView(sync: sync)
+            CalibrationView(sync: sync, control: control)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
@@ -131,6 +139,7 @@ private struct RootView: View {
                     isMapsPresented = false
                 }
             })
+            .presentationBackground(Color(uiColor: .systemGroupedBackground))
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
@@ -143,6 +152,7 @@ private struct RootView: View {
         .task { await PosePublisher.run(from: spatial.poseSource, to: sync) }
         .task { await RoomMapPublisher.run(from: spatial.maps, to: sync) }
         .task { await perception.run() }
+        .task { await SurfacePublisher().run(from: spatial, to: sync) }
         // The phone rides on the robot; a locked screen would stop the pose stream.
         .onChange(of: sync.state == .connected, initial: true) { _, isConnected in
             UIApplication.shared.isIdleTimerDisabled = isConnected

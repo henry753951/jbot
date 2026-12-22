@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import simd
 import Synchronization
 
 /// Stands in for `ARKitSpatialSession` in the simulator: poses follow
@@ -8,6 +9,16 @@ import Synchronization
 @MainActor
 @Observable
 public final class SimulatedSpatialSession: SpatialSession {
+    public let depth = DepthFeed()
+    public let supportsDepth = true
+    public var depthEnabled = false {
+        didSet {
+            guard oldValue != depthEnabled else { return }
+            depth.reset()
+            simulatedCamera.depthEnabled.withLock { $0 = depthEnabled }
+        }
+    }
+
     public private(set) var tracking = TrackingState.noMap
     public private(set) var relocalizingSince: Date?
     public let state = SessionState.running
@@ -26,8 +37,13 @@ public final class SimulatedSpatialSession: SpatialSession {
         self.maps = maps
         let reportedTracking = TrackingBox()
         self.reportedTracking = reportedTracking
-        poseSource = TrackedPoseSource(base: SimulatedPoseSource(tracking: .noMap), tracking: reportedTracking)
-        simulatedCamera = SimulatedCamera(imageURLs: cameraImages)
+        let camera = SimulatedCamera(imageURLs: cameraImages)
+        simulatedCamera = camera
+        poseSource = TrackedPoseSource(
+            base: SimulatedPoseSource(tracking: .noMap),
+            tracking: reportedTracking,
+            camera: camera,
+        )
         cameraControl.onModeChange = { [weak self] mode in self?.cameraModeChanged(to: mode) }
     }
 
@@ -115,12 +131,12 @@ public final class SimulatedSpatialSession: SpatialSession {
     private func report(_ tracking: TrackingState) {
         self.tracking = tracking
         relocalizingSince = tracking == .relocalizing ? .now : nil
-        reportedTracking.value.withLock { $0 = tracking }
+        reportedTracking.value.withLock { $0 = (tracking, tracking == .tracking ? maps.active?.id : nil) }
     }
 }
 
 private final class TrackingBox: Sendable {
-    let value = Mutex(TrackingState.noMap)
+    let value = Mutex<(TrackingState, UUID?)>((.noMap, nil))
     /// The newest pose, for the simulated camera's frames.
     let pose = Mutex<DevicePose?>(nil)
 }
@@ -129,6 +145,7 @@ private final class TrackingBox: Sendable {
 private struct TrackedPoseSource: PoseSource {
     let base: SimulatedPoseSource
     let tracking: TrackingBox
+    let camera: SimulatedCamera
 
     func poses() -> AsyncStream<DevicePose> {
         let base = base
@@ -136,7 +153,11 @@ private struct TrackedPoseSource: PoseSource {
         return AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let relay = Task {
                 for await var pose in base.poses() {
-                    pose.tracking = tracking.value.withLock { $0 }
+                    (pose.tracking, pose.roomID) = tracking.value.withLock { $0 }
+                    // The synthetic path describes an upright camera. Apply the sensor roll
+                    // that a physical device would report when the preview rotates.
+                    let roll = Float(camera.viewRotationAngle ?? 90) * -.pi / 180
+                    pose.orientation = pose.orientation * simd_quatf(angle: roll, axis: [0, 0, 1])
                     continuation.yield(pose)
                 }
                 continuation.finish()

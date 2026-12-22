@@ -13,6 +13,13 @@ struct LiveRoomMap: View {
     var body: some View {
         ZStack {
             FloorPlanLayer(plan: model.room?.plan)
+            if let plan = model.room?.plan, let route = model.route {
+                Canvas { context, size in
+                    let viewport = MapViewport(framing: plan, trail: [], position: nil, in: size)
+                    route.draw(in: &context, viewport: viewport)
+                }
+                .accessibilityLabel("Route preview")
+            }
             PoseLayer(model: model)
         }
         .accessibilityElement(children: .combine)
@@ -38,10 +45,25 @@ private struct FloorPlanLayer: View {
         for floor in plan.floors {
             context.fill(polygon(floor, viewport), with: .color(.primary.opacity(MapInk.floor)))
         }
-        for object in plan.objects {
+        var occupied: [CGRect] = []
+        for (object, name) in zip(plan.objects, plan.objectNames) {
             let shape = polygon(object, viewport)
             context.fill(shape, with: .color(.primary.opacity(MapInk.object)))
             context.stroke(shape, with: .color(.primary.opacity(MapInk.objectEdge)), lineWidth: 1)
+            guard context.clipBoundingRect.width > 250, !name.isEmpty else { continue }
+            let label = context.resolve(Text(name).font(.caption2.weight(.medium)))
+            let size = label.measure(in: CGSize(width: 160, height: 30))
+            let bounds = shape.boundingRect
+            let center = CGPoint(x: bounds.midX, y: bounds.midY)
+            let rect = CGRect(
+                x: center.x - size.width / 2,
+                y: center.y - size.height / 2,
+                width: size.width,
+                height: size.height,
+            )
+            guard !occupied.contains(where: { $0.intersects(rect) }) else { continue }
+            occupied.append(rect.insetBy(dx: -4, dy: -3))
+            context.draw(label, at: center)
         }
         context.stroke(
             segments(plan.walls, viewport),

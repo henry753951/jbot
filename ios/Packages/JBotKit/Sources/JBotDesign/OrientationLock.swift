@@ -15,41 +15,50 @@ public final class OrientationLock {
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let raw = defaults.integer(forKey: Self.key)
-        locked = raw == 0 ? nil : UIInterfaceOrientationMask(rawValue: UInt(raw))
+        locked = raw == 0 ? nil : UIInterfaceOrientationMask(rawValue: UInt(clamping: raw))
     }
 
-    public var isLocked: Bool {
-        get { locked != nil }
-        set { newValue ? lockToCurrent() : unlock() }
+    public enum Mode: Hashable {
+        case automatic, portrait, landscapeLeft, landscapeRight, upsideDown
+
+        var mask: UIInterfaceOrientationMask {
+            switch self {
+            case .automatic: .all
+            case .portrait: .portrait
+            case .landscapeLeft: .landscapeLeft
+            case .landscapeRight: .landscapeRight
+            case .upsideDown: .portraitUpsideDown
+            }
+        }
+    }
+
+    public var mode: Mode {
+        get {
+            switch locked {
+            case .portrait: .portrait
+            case .landscapeLeft: .landscapeLeft
+            case .landscapeRight: .landscapeRight
+            case .portraitUpsideDown: .upsideDown
+            default: .automatic
+            }
+        }
+        set {
+            locked = newValue == .automatic ? nil : newValue.mask
+            defaults.set(Int(locked?.rawValue ?? 0), forKey: Self.key)
+            guard let scene else { return }
+            for window in scene.windows {
+                var controller = window.rootViewController
+                while let current = controller {
+                    current.setNeedsUpdateOfSupportedInterfaceOrientations()
+                    controller = current.presentedViewController
+                }
+            }
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: supportedOrientations))
+        }
     }
 
     public var supportedOrientations: UIInterfaceOrientationMask {
-        locked ?? .all
-    }
-
-    private func lockToCurrent() {
-        guard let scene else { return }
-        locked = switch scene.effectiveGeometry.interfaceOrientation {
-        case .portraitUpsideDown: .portraitUpsideDown
-        case .landscapeLeft: .landscapeLeft
-        case .landscapeRight: .landscapeRight
-        case .portrait, .unknown: .portrait
-        @unknown default: .portrait
-        }
-        apply(to: scene)
-    }
-
-    private func unlock() {
-        locked = nil
-        if let scene { apply(to: scene) }
-    }
-
-    private func apply(to scene: UIWindowScene) {
-        defaults.set(Int(locked?.rawValue ?? 0), forKey: Self.key)
-        for window in scene.windows {
-            window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
-        }
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: supportedOrientations))
+        mode.mask
     }
 
     /// The app runs a single scene.

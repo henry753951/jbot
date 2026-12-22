@@ -28,9 +28,14 @@ public enum Motion {
 
     /// The `panel` spring continuing a drag the user let go of. `initialVelocity`
     /// is in units of the remaining travel per second.
-    public static func panelSettle(reduceMotion: Bool, initialVelocity: Double) -> Animation {
-        reduceMotion ? .easeInOut(duration: 0.2) :
-            .interpolatingSpring(duration: 0.45, bounce: 0.1, initialVelocity: initialVelocity)
+    public static func panelSettle(reduceMotion: Bool, initialVelocity: Double, speed: Double = 0) -> Animation {
+        let flick = min(1, speed / 3)
+        return reduceMotion ? .easeInOut(duration: 0.2) :
+            .interpolatingSpring(
+                duration: 0.45 - 0.15 * flick,
+                bounce: 0,
+                initialVelocity: initialVelocity,
+            )
     }
 
     /// Selection and other small in-place changes.

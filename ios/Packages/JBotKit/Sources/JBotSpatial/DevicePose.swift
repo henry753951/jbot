@@ -62,6 +62,7 @@ public struct DevicePose: Sendable, Equatable {
     public var capturedAt: Date
     /// Nil when the source does not know it.
     public var lens: CameraLens?
+    public var roomID: UUID?
 
     public init(
         position: SIMD3<Float>,
@@ -69,12 +70,14 @@ public struct DevicePose: Sendable, Equatable {
         tracking: TrackingState,
         capturedAt: Date,
         lens: CameraLens? = nil,
+        roomID: UUID? = nil,
     ) {
         self.position = position
         self.orientation = orientation
         self.tracking = tracking
         self.capturedAt = capturedAt
         self.lens = lens
+        self.roomID = roomID
     }
 
     /// Camera to room, as `ARCamera.transform` reports it.
@@ -110,6 +113,7 @@ public struct DevicePose: Sendable, Equatable {
         var phonePose = JBPhonePose()
         phonePose.pose = pose
         phonePose.tracking = tracking.contract
+        if tracking == .tracking, let roomID { phonePose.roomID = roomID.uuidString }
         phonePose.capturedAtUnixNs = capturedAtUnixNs
         return phonePose
     }

@@ -26,7 +26,7 @@ public struct RoomMapWarmUp: View {
     public var body: some View {
         ZStack {
             if isRendering {
-                RoomMap3DView(source: source, assets: assets, camera: $camera, showsCameraView: true)
+                RoomMap3DView(source: source, assets: assets, camera: $camera, showsCameraView: false)
                     .frame(width: Self.side, height: Self.side)
             }
         }

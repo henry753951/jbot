@@ -5,6 +5,13 @@ import simd
 import Testing
 
 struct RoomGeometryTests {
+    @Test func picking() {
+        let box = OrientedBox(center: .zero, rotation: simd_quatf(angle: 0, axis: [0, 1, 0]), size: [2, 1, 2])
+        #expect(box.hitDistance(from: [0, 0, 3], along: [0, 0, -1]) == 2)
+        #expect(box.hitDistance(from: [0, 1, 3], along: [0, 0, -1]) == nil)
+        #expect(box.hitDistance(from: [0, 0, 3], along: [0, 0, 1]) == nil)
+    }
+
     private func surface(_ kind: JBSurfaceKind, at position: SIMD3<Float>, yaw: Float = 0, size: SIMD3<Float>)
         -> JBRoomSurface
     {

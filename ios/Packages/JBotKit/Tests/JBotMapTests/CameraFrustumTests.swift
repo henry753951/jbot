@@ -15,6 +15,25 @@ struct CameraFrustumTests {
         DevicePose(position: position, orientation: orientation, tracking: .tracking, capturedAt: .now)
     }
 
+    @Test func `map updates ignore timestamp jitter but preserve movement and tracking changes`() {
+        let shown = pose(at: .zero, simd_quatf(angle: 0, axis: [0, 1, 0]))
+        var next = shown
+        next.capturedAt.addTimeInterval(1)
+        next.position.x = 0.001
+        #expect(shown.matchesMapPose(next))
+        next.position.x = 0.004
+        #expect(!shown.matchesMapPose(next))
+        next.position = .zero
+        next.tracking = .limited
+        #expect(!shown.matchesMapPose(next))
+        next.tracking = .tracking
+        next.lens = frustum.lens
+        #expect(!shown.matchesMapPose(next))
+        next.lens = nil
+        next.orientation = simd_quatf(angle: 0.02, axis: [0, 1, 0])
+        #expect(!shown.matchesMapPose(next))
+    }
+
     private func center(_ points: [SIMD3<Float>]) -> SIMD3<Float> {
         points.reduce(.zero, +) / Float(points.count)
     }

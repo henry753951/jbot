@@ -80,6 +80,88 @@ struct RoomMapStoreTests {
         #expect(RoomMapLibrary(store: store, defaults: defaults).active == nil)
     }
 
+    @MainActor
+    @Test func `library snapshots follow saved maps independently of activation`() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "RoomMapStoreTests-\(UUID().uuidString)"))
+        let library = RoomMapLibrary(store: store, defaults: defaults)
+        #expect(await library.snapshot()?.maps == [])
+        let first = RoomMapRecord(id: UUID(), name: "One", createdAt: Date(timeIntervalSince1970: 1))
+        let second = RoomMapRecord(id: UUID(), name: "Two", createdAt: Date(timeIntervalSince1970: 2))
+        for record in [first, second] {
+            try await library.add(record, worldMap: Data([1]), layout: SimulatedRoomScan.sampleRoom(record), room: nil)
+        }
+        try library.rename(first, to: "Renamed")
+        let snapshot = try #require(await library.snapshot())
+        #expect(snapshot.maps.map(\.name) == ["Two", "Renamed"])
+        #expect(snapshot.maps.first == library.activeLayout)
+        #expect(snapshot.maps.first?.sections.map(\.label) == ["living_room", "dining_room"])
+        #expect(snapshot.maps.first?.sections.first?.center.simd == SIMD3(-1, 0, 0.5))
+        #expect(snapshot.maps.first?.surfaces.first { $0.kind == .floor }?.polygon.count == 4)
+        library.setActive(nil)
+        #expect(await library.snapshot() == snapshot)
+        try library.delete(second)
+        #expect(await library.snapshot()?.maps.map(\.name) == ["Renamed"])
+        try library.delete(first)
+        #expect(await library.snapshot()?.maps == [])
+    }
+
+    @MainActor
+    @Test func `unreadable files cannot replace the hub library with a partial snapshot`() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "RoomMapStoreTests-\(UUID().uuidString)"))
+        let record = RoomMapRecord(id: UUID(), name: "One", createdAt: .now)
+        try store.save(record, worldMap: Data(), layout: layout(id: record.id, walls: 2), room: nil)
+        let directory = store.directory.appending(path: record.id.uuidString)
+        try Data().write(to: directory.appending(path: "layout.pb"))
+        #expect(await RoomMapLibrary(store: store, defaults: defaults).snapshot() == nil)
+        try Data().write(to: directory.appending(path: "map.json"))
+        #expect(await RoomMapLibrary(store: store, defaults: defaults).snapshot() == nil)
+    }
+
+    @MainActor
+    @Test func `a failed save leaves the previous choice and layout intact`() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "RoomMapStoreTests-\(UUID())"))
+        let library = RoomMapLibrary(store: store, defaults: defaults)
+        let first = RoomMapRecord(id: UUID(), name: "First", createdAt: .now)
+        let other = RoomMapRecord(id: UUID(), name: "Other", createdAt: .now)
+        let original = layout(id: first.id, walls: 2)
+        try await library.add(first, worldMap: Data(), layout: original, room: nil)
+        await #expect(throws: RoomMapStore.StoreError.invalidLayout(other.id)) {
+            try await library.add(other, worldMap: Data(), layout: original, room: nil)
+        }
+        await #expect(throws: (any Error).self) {
+            try await library.add(first, worldMap: Data(), layout: layout(id: first.id, walls: 3), room: nil)
+        }
+        #expect(library.records == [first])
+        #expect(try store.records() == [first])
+        #expect(library.activeLayout?.surfaces.count == 2)
+        #expect(RoomMapLibrary(store: store, defaults: defaults).active == first)
+    }
+
+    @MainActor
+    @Test func `invalid layouts and unreadable records suspend activation without forgetting the map`() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "RoomMapStoreTests-\(UUID())"))
+        let record = RoomMapRecord(id: UUID(), name: "Lab", createdAt: .now)
+        let library = RoomMapLibrary(store: store, defaults: defaults)
+        try await library.add(record, worldMap: Data(), layout: layout(id: record.id, walls: 1), room: nil)
+        let directory = store.directory.appending(path: record.id.uuidString)
+        let file = directory.appending(path: "layout.pb")
+        let other = layout(id: UUID(), walls: 4)
+        for (url, invalid) in try [
+            (file, Data()),
+            (file, other.serializedBytes() as Data),
+            (directory.appending(path: "map.json"), Data()),
+        ] {
+            let saved = try Data(contentsOf: url)
+            try invalid.write(to: url)
+            let failed = RoomMapLibrary(store: store, defaults: defaults)
+            await SimulatedSpatialSession(maps: failed).start()
+            #expect(failed.active == nil && failed.activeLayout == nil)
+            #expect(await failed.snapshot() == nil)
+            try saved.write(to: url)
+            #expect(RoomMapLibrary(store: store, defaults: defaults).active == record)
+        }
+    }
+
     @Test func `a map with an unreadable record is left out and the rest still list`() throws {
         let good = RoomMapRecord(id: UUID(), name: "Good", createdAt: .now)
         let corrupt = RoomMapRecord(id: UUID(), name: "Corrupt", createdAt: .now)

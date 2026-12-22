@@ -41,6 +41,10 @@ public enum MappingStatus: Comparable, Sendable {
 /// `SimulatedSpatialSession` in the simulator.
 @MainActor
 public protocol SpatialSession: AnyObject, Observable, Sendable {
+    var depth: DepthFeed { get }
+    var supportsDepth: Bool { get }
+    var depthEnabled: Bool { get set }
+    func sampleDepth() -> DepthGrid?
     var state: SessionState { get }
     var tracking: TrackingState { get }
     /// Set while tracking is limited or initializing.
@@ -139,5 +143,21 @@ public protocol RoomScan: AnyObject, Observable, Sendable {
 public extension RoomScan {
     var canSave: Bool {
         phase == .review && mappingStatus.allowsSaving
+    }
+}
+
+@MainActor
+@Observable
+public final class DepthFeed {
+    public private(set) var revision: UInt64 = 0
+    public var grid: DepthGrid? {
+        didSet { revision &+= 1 }
+    }
+
+    public private(set) var epoch = 0
+
+    func reset() {
+        grid = nil
+        epoch += 1
     }
 }

@@ -1,3 +1,4 @@
+import JBotDesign
 import RealityKit
 import SwiftUI
 import UIKit
@@ -17,6 +18,8 @@ public struct RoomMap3DView: View {
     private let assets: RoomSceneAssets
     @Binding private var camera: MapCamera
     private let showsCameraView: Bool
+    private let onReady: (() -> Void)?
+    @State private var selection: String?
     @State private var controller = RoomSceneController()
     @Environment(\.self) private var environment
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,11 +29,13 @@ public struct RoomMap3DView: View {
         assets: RoomSceneAssets,
         camera: Binding<MapCamera>,
         showsCameraView: Bool,
+        onReady: (() -> Void)? = nil,
     ) {
         self.source = source
         self.assets = assets
         _camera = camera
         self.showsCameraView = showsCameraView
+        self.onReady = onReady
     }
 
     public var body: some View {
@@ -40,6 +45,7 @@ public struct RoomMap3DView: View {
             let lens = MapLens(size: proxy.size)
             let palette = ScenePalette(environment)
             RealityView { content in
+                controller.onFirstFrame = onReady
                 controller.makeScene(in: &content)
             } update: { _ in
                 controller.configure(
@@ -54,7 +60,7 @@ public struct RoomMap3DView: View {
                 )
             }
             .overlay {
-                MapGestureSurface(controller: controller)
+                MapGestureSurface(controller: controller, selection: $selection)
             }
             .accessibilityHidden(true)
         }
@@ -63,6 +69,18 @@ public struct RoomMap3DView: View {
                 .accessibilityAction(named: Text("Reset View")) {
                     controller.reset()
                 }
+        }
+        .overlay {
+            if let selection {
+                Text(selection).font(.callout.weight(.medium))
+                    .padding(.horizontal, Spacing.medium).padding(.vertical, Spacing.small)
+                    .background(.regularMaterial, in: Capsule())
+                    .allowsHitTesting(false)
+                    .task(id: selection) {
+                        do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                        self.selection = nil
+                    }
+            }
         }
         .onDisappear {
             controller.stop()
@@ -89,6 +107,7 @@ private struct PoseReadout: View {
 /// because SwiftUI has no two-finger drag.
 private struct MapGestureSurface: UIViewRepresentable {
     let controller: RoomSceneController
+    @Binding var selection: String?
 
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
@@ -102,8 +121,10 @@ private struct MapGestureSurface: UIViewRepresentable {
         let pinch = UIPinchGestureRecognizer(target: coordinator, action: #selector(Coordinator.pinch(_:)))
         let reset = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.reset(_:)))
         reset.numberOfTapsRequired = 2
+        let pick = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.pick(_:)))
+        pick.require(toFail: reset)
         coordinator.simultaneous = [pan, pinch]
-        for recognizer in [orbit, pan, pinch, reset] {
+        for recognizer in [orbit, pan, pinch, reset, pick] {
             recognizer.delegate = coordinator
             view.addGestureRecognizer(recognizer)
         }
@@ -115,7 +136,7 @@ private struct MapGestureSurface: UIViewRepresentable {
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(controller: controller)
+        Coordinator(controller: controller, selection: $selection)
     }
 
     @MainActor
@@ -123,7 +144,14 @@ private struct MapGestureSurface: UIViewRepresentable {
         var controller: RoomSceneController
         var simultaneous: [UIGestureRecognizer] = []
 
-        init(controller: RoomSceneController) {
+        let selection: Binding<String?>
+
+        @objc func pick(_ recognizer: UITapGestureRecognizer) {
+            selection.wrappedValue = controller.furnitureName(at: recognizer.location(in: recognizer.view))
+        }
+
+        init(controller: RoomSceneController, selection: Binding<String?>) {
+            self.selection = selection
             self.controller = controller
         }
 

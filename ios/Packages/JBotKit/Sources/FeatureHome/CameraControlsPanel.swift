@@ -3,41 +3,129 @@ import JBotPerception
 import JBotSpatial
 import SwiftUI
 
-/// The camera's controls over the live image, laid out like the Camera app:
-/// detection and mode on top, lens pills in camera mode, a strip of
-/// parameters, and the control for the selected one at the bottom.
 struct CameraControlsPanel: View {
+    let spatial: any SpatialSession
     let camera: any CameraControl
     let perception: Perception
     @Binding var showsReadout: Bool
+    @Binding var showsDepthDistance: Bool
     let onClose: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var underline
     @State private var parameter = CameraParameter.exposure
 
     var body: some View {
-        HUDPanel(padding: Spacing.medium) {
-            VStack(alignment: .leading, spacing: Spacing.medium) {
-                DetectionRow(perception: perception, showsReadout: $showsReadout, onClose: onClose)
-                modeRow
-                if !parameters.isEmpty {
-                    ChipStrip(spacing: Spacing.small) {
-                        ForEach(parameters) { option in
-                            InsetChip(option.title, isSelected: option == shownParameter) {
-                                parameter = option
-                            }
-                        }
+        VStack(spacing: Spacing.medium) {
+            if let note = camera.tuningNote ?? camera.modeUnavailableReason {
+                Text(note).font(.caption).padding(Spacing.small).background(.regularMaterial, in: Capsule())
+            }
+            HStack(spacing: Spacing.small) {
+                Menu {
+                    Picker(
+                        "Object Detection",
+                        selection: Binding(get: { perception.options.backend }, set: perception.select),
+                    ) {
+                        Text("Off").tag(InferenceBackend.off)
+                        Text("iPhone").tag(InferenceBackend.onDevice)
+                            .disabled(perception.onDeviceUnavailableReason != nil)
+                        Text("Server · send images").tag(InferenceBackend.remote)
+                            .disabled(perception.serverUnavailableReason != nil)
                     }
-                    ParameterControl(camera: camera, parameter: shownParameter)
-                        .frame(minHeight: 32)
+                    if let reason = perception.onDeviceUnavailableReason { Text(reason) }
+                    if let reason = perception.serverUnavailableReason { Text(reason) }
+                    Toggle("Detection Stats", isOn: $showsReadout)
+                } label: {
+                    HStack(spacing: Spacing.xSmall) {
+                        Text("Detection")
+                        Text(backendTitle).bold()
+                            .foregroundStyle(perception.options.backend == .off ? Color.primary : Color.accentColor)
+                        Image(systemName: "chevron.down").font(.caption2)
+                    }
+                    .font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())
+                }.foregroundStyle(.primary)
+                if camera.mode == .tracking, spatial.supportsDepth {
+                    Divider().frame(height: 16)
+                    Button { spatial.depthEnabled.toggle() } label: {
+                        ViewThatFits(in: .horizontal) {
+                            Label("Depth", systemImage: "cube.transparent").fixedSize()
+                            Image(systemName: "cube.transparent").frame(minWidth: 44)
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(spatial.depthEnabled ? Color.accentColor : Color.primary)
+                        .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Depth")
+                    .accessibilityValue(spatial.depthEnabled ? Text("On") : Text("Off"))
+                    .accessibilityHint("Show the depth mesh and share surface samples with connected map viewers.")
+                    if spatial.depthEnabled {
+                        Button { showsDepthDistance.toggle() } label: {
+                            Image(systemName: "ruler")
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(showsDepthDistance ? Color.accentColor : Color.primary)
+                                .frame(width: 44, height: 44)
+                                .contentShape(.circle)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Centre distance")
+                        .accessibilityValue(showsDepthDistance ? Text("On") : Text("Off"))
+                        .accessibilityHint("Show the distance in metres at the centre of the image.")
+                        .sensoryFeedback(.selection, trigger: showsDepthDistance)
+                        .transition(.opacity)
+                    }
                 }
-                if let note = camera.tuningNote ?? camera.modeUnavailableReason {
-                    Text(note)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                GlassIconButton("Done", systemImage: "checkmark", action: onClose)
+            }
+            ZStack {
+                if shownParameter == .mode {
+                    modeRow
+                } else {
+                    ParameterControl(camera: camera, parameter: shownParameter)
+                        .id(shownParameter)
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
+                }
+            }
+            .frame(minHeight: 82)
+            .animation(Motion.selection(reduceMotion: reduceMotion), value: shownParameter)
+            ChipStrip(spacing: Spacing.small) {
+                ForEach(parameters) { option in
+                    Button { withAnimation(Motion.selection(reduceMotion: reduceMotion)) { parameter = option }
+                    } label: {
+                        Text(option.title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(option == shownParameter ? Color.accentColor : Color.primary.opacity(0.85))
+                            .padding(.horizontal, Spacing.small)
+                            .frame(minHeight: 44)
+                            .overlay(alignment: .bottom) {
+                                if option == shownParameter {
+                                    Capsule().fill(Color.accentColor).frame(width: 18, height: 3)
+                                        .matchedGeometryEffect(id: "active", in: underline)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(option == shownParameter ? .isSelected : [])
                 }
             }
         }
-        .frame(maxWidth: 440)
+        .sensoryFeedback(.selection, trigger: parameter)
+        .sensoryFeedback(.selection, trigger: spatial.depthEnabled)
+        .animation(Motion.selection(reduceMotion: reduceMotion), value: spatial.depthEnabled)
+        .animation(Motion.selection(reduceMotion: reduceMotion), value: camera.mode)
+        .padding(.horizontal, Spacing.small)
+        .frame(maxWidth: 480)
+        .environment(\.colorScheme, .dark)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var backendTitle: String {
+        switch perception.options.backend {
+        case .off: String(localized: "Off")
+        case .onDevice: String(localized: "iPhone")
+        case .remote: String(localized: "Server")
+        }
     }
 
     private var modeRow: some View {
@@ -67,7 +155,7 @@ struct CameraControlsPanel: View {
                     }
                 }
             } else {
-                Text("Pose tracking owns the camera")
+                Text("Tracking is active")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -88,67 +176,13 @@ struct CameraControlsPanel: View {
     }
 }
 
-/// Off, on-device or server, with the reason a choice is unavailable.
-private struct DetectionRow: View {
-    let perception: Perception
-    @Binding var showsReadout: Bool
-    let onClose: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xSmall) {
-            HStack(spacing: Spacing.small) {
-                Label("Detection", systemImage: "viewfinder.rectangular")
-                    .labelStyle(.iconOnly)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-                ForEach(InferenceBackend.allCases, id: \.self) { backend in
-                    InsetChip(title(backend), isSelected: perception.options.backend == backend) {
-                        perception.select(backend)
-                    }
-                    .disabled(reason(backend) != nil && perception.options.backend != backend)
-                }
-                InsetIconButton(
-                    "Detection Stats",
-                    systemImage: showsReadout ? "gauge.with.dots.needle.67percent" : "gauge.with.dots.needle.0percent",
-                ) {
-                    showsReadout.toggle()
-                }
-                .accessibilityValue(showsReadout ? Text("On") : Text("Off"))
-                InsetIconButton("Close", systemImage: "xmark", action: onClose)
-            }
-            if let reason = InferenceBackend.allCases.lazy.compactMap(reason).first {
-                Text(reason)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    private func title(_ backend: InferenceBackend) -> String {
-        switch backend {
-        case .off: String(localized: "Off")
-        case .onDevice: String(localized: "On-device")
-        case .remote: String(localized: "Server")
-        }
-    }
-
-    private func reason(_ backend: InferenceBackend) -> String? {
-        switch backend {
-        case .off: nil
-        case .onDevice: perception.onDeviceUnavailableReason
-        case .remote: perception.serverUnavailableReason
-        }
-    }
-}
-
 enum CameraParameter: CaseIterable, Identifiable {
-    case format
-    case hdr
     case exposure
     case shutter
     case whiteBalance
+    case mode
+    case format
+    case hdr
     case focus
     case zoom
     case stabilization
@@ -159,6 +193,7 @@ enum CameraParameter: CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .mode: String(localized: "Mode")
         case .format: String(localized: "Format")
         case .hdr: String(localized: "HDR")
         case .exposure: String(localized: "Exposure")
@@ -176,6 +211,7 @@ enum CameraParameter: CaseIterable, Identifiable {
         let isTracking = camera.mode == .tracking
         let tuning = isTracking ? capabilities.trackingTuning : capabilities.captureTuning
         switch self {
+        case .mode: return true
         case .format: return !(isTracking ? capabilities.trackingFormats : capabilities.captureFormats).isEmpty
         case .hdr: return isTracking && capabilities.trackingFormats.contains(where: \.supportsHDR)
         case .exposure: return tuning != nil
@@ -195,6 +231,7 @@ private struct ParameterControl: View {
 
     var body: some View {
         switch parameter {
+        case .mode: EmptyView()
         case .format: formatChips
         case .hdr: toggle("HDR Video", isOn: \.tracking.hdr)
         case .exposure: exposureSlider
@@ -244,13 +281,13 @@ private struct ParameterControl: View {
         let range = tuning?.exposureBias ?? 0 ... 0
         let shown = max(range.lowerBound, -3) ... min(range.upperBound, 3)
         let path = tuningPath.appending(path: \.exposure.bias)
-        return LabeledSlider(
+        return CameraRuler(
             value: Binding { Double(camera.settings[keyPath: path]) } set: {
                 camera.settings[keyPath: path] = Float(($0 * 3).rounded() / 3)
             },
             range: Double(shown.lowerBound) ... Double(shown.upperBound),
             label: { String(format: "%+.1f EV", $0) },
-            accessibilityTitle: "Exposure Bias",
+            accessibilityTitle: "Exposure Bias", step: 1.0 / 3, reset: 0,
         )
     }
 
@@ -258,25 +295,23 @@ private struct ParameterControl: View {
         let modePath = tuningPath.appending(path: \.exposure.mode)
         let shutterPath = tuningPath.appending(path: \.exposure.shutter)
         let range = tuning?.shutter ?? 1.0 / 500 ... 1.0 / 500
-        return HStack(spacing: Spacing.small) {
-            InsetChip(String(localized: "Auto"), isSelected: camera.settings[keyPath: modePath] == .auto) {
-                camera.settings[keyPath: modePath] = .auto
-            }
-            if camera.settings[keyPath: modePath] == .shutterPriority {
-                // Logarithmic, so each stop takes the same travel.
-                LabeledSlider(
-                    value: Binding { log2(camera.settings[keyPath: shutterPath]) } set: {
-                        camera.settings[keyPath: shutterPath] = exp2(($0 * 3).rounded() / 3)
-                    },
-                    range: log2(range.lowerBound) ... log2(range.upperBound),
-                    label: { "1/\(Int((1 / exp2($0)).rounded()))" },
-                    accessibilityTitle: "Shutter Speed",
-                )
-            } else {
-                InsetChip(String(localized: "Fixed Shutter"), isSelected: false) {
-                    camera.settings[keyPath: modePath] = .shutterPriority
-                }
-            }
+        return AutomaticControl(
+            manual: Binding(
+                get: { camera.settings[keyPath: modePath] == .shutterPriority },
+                set: { camera.settings[keyPath: modePath] = $0 ? .shutterPriority : .auto },
+            ),
+            manualTitle: "Fixed",
+            hint: "Shutter follows the light",
+        ) {
+            // Logarithmic, so each stop takes the same travel.
+            CameraRuler(
+                value: Binding { log2(camera.settings[keyPath: shutterPath]) } set: {
+                    camera.settings[keyPath: shutterPath] = exp2(($0 * 3).rounded() / 3)
+                },
+                range: log2(range.lowerBound) ... log2(range.upperBound),
+                label: { "1/\(Int((1 / exp2($0)).rounded()))" },
+                accessibilityTitle: "Shutter Speed", step: 1.0 / 3, reset: log2(1.0 / 125),
+            )
         }
     }
 
@@ -285,30 +320,38 @@ private struct ParameterControl: View {
         let current = camera.settings[keyPath: path]
         let options: [(String, WhiteBalanceSetting)] = [
             (String(localized: "Auto"), .auto),
-            (String(localized: "Lock"), .locked),
+            (String(localized: "Hold current"), .locked),
             (String(localized: "Daylight"), .preset(.daylight)),
             (String(localized: "Cloudy"), .preset(.cloudy)),
             (String(localized: "Shade"), .preset(.shade)),
             (String(localized: "Tungsten"), .preset(.tungsten)),
             (String(localized: "Fluorescent"), .preset(.fluorescent)),
         ]
-        return ChipStrip(spacing: Spacing.xSmall) {
-            ForEach(options, id: \.0) { title, setting in
-                InsetChip(title, isSelected: current == setting) {
-                    camera.settings[keyPath: path] = setting
-                }
-            }
-        }
+        return CameraRuler(
+            value: Binding(
+                get: { Double(options.firstIndex { $0.1 == current } ?? 0) },
+                set: { camera.settings[keyPath: path] = options[Int($0)].1 },
+            ),
+            range: 0 ... Double(options.count - 1),
+            label: { options[Int($0)].0 },
+            accessibilityTitle: "White Balance",
+            step: 1,
+            reset: 0,
+        )
     }
 
     private var focusControl: some View {
         let path = tuningPath.appending(path: \.focus)
-        return HStack(spacing: Spacing.small) {
-            InsetChip(String(localized: "Auto"), isSelected: camera.settings[keyPath: path] == .auto) {
-                camera.settings[keyPath: path] = .auto
-            }
+        return AutomaticControl(
+            manual: Binding(
+                get: { camera.settings[keyPath: path] != .auto },
+                set: { camera.settings[keyPath: path] = $0 ? .locked(lensPosition: 0.5) : .auto },
+            ),
+            manualTitle: "Manual",
+            hint: "Focus follows the scene",
+        ) {
             if case let .locked(position) = camera.settings[keyPath: path] {
-                LabeledSlider(
+                CameraRuler(
                     value: Binding { Double(position) } set: {
                         camera.settings[keyPath: path] = .locked(lensPosition: Float($0))
                     },
@@ -317,46 +360,72 @@ private struct ParameterControl: View {
                         format: "%.2f",
                         $0,
                     ) },
-                    accessibilityTitle: "Focus Distance",
+                    accessibilityTitle: "Focus Distance", step: 0.02, reset: 0.5,
                 )
-            } else {
-                InsetChip(String(localized: "Lock"), isSelected: false) {
-                    camera.settings[keyPath: path] = .locked(lensPosition: 0.5)
-                }
             }
         }
     }
 
     private var zoomSlider: some View {
         let range = camera.capabilities.zoom
-        return LabeledSlider(
+        return CameraRuler(
             value: Binding { log2(camera.settings.capture.zoom) } set: {
                 camera.settings.capture.zoom = exp2($0)
             },
             range: log2(range.lowerBound) ... log2(range.upperBound),
             label: { String(format: "%.1f×", exp2($0)) },
-            accessibilityTitle: "Zoom",
+            accessibilityTitle: "Zoom", step: 0.05, reset: 0,
         )
     }
 }
 
-/// A slider with its value read out beside it.
-private struct LabeledSlider: View {
-    @Binding var value: Double
-    let range: ClosedRange<Double>
-    let label: (Double) -> String
-    let accessibilityTitle: LocalizedStringKey
+/// Keep both mode targets still while the explanation and ruler crossfade.
+private struct AutomaticControl<Content: View>: View {
+    @Binding var manual: Bool
+    let manualTitle: LocalizedStringKey
+    let hint: LocalizedStringKey
+    @ViewBuilder let content: () -> Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var marker
 
     var body: some View {
-        HStack(spacing: Spacing.small) {
-            Slider(value: $value, in: range)
-                .accessibilityLabel(Text(accessibilityTitle))
-                .accessibilityValue(Text(label(value)))
-            Text(label(value))
-                .font(.footnote.weight(.semibold).monospacedDigit())
-                .frame(minWidth: 64, alignment: .trailing)
-                .accessibilityHidden(true)
+        HStack(spacing: Spacing.medium) {
+            VStack(alignment: .leading, spacing: 0) {
+                choice("Auto", false)
+                choice(manualTitle, true)
+            }.fixedSize(horizontal: true, vertical: false)
+            Divider().frame(height: 44)
+            ZStack {
+                if manual {
+                    content()
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(
+                            scale: 0.95,
+                            anchor: .leading,
+                        )))
+                } else {
+                    Text(hint).font(.subheadline).multilineTextAlignment(.center)
+                        .transition(.opacity)
+                }
+            }
+            .frame(maxWidth: .infinity)
         }
+        .animation(Motion.selection(reduceMotion: reduceMotion), value: manual)
+        .sensoryFeedback(.selection, trigger: manual)
+    }
+
+    private func choice(_ title: LocalizedStringKey, _ active: Bool) -> some View {
+        Button { if manual != active { manual = active } } label: {
+            HStack(spacing: Spacing.small) {
+                ZStack {
+                    if manual == active {
+                        Circle().fill(Color.accentColor).matchedGeometryEffect(id: "mode", in: marker)
+                    }
+                }.frame(width: 6, height: 6)
+                Text(title).font(.subheadline.weight(.medium))
+                    .foregroundStyle(manual == active ? Color.accentColor : Color.primary)
+            }.frame(minHeight: 40).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            .accessibilityAddTraits(manual == active ? .isSelected : [])
     }
 }
 

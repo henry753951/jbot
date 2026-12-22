@@ -23,7 +23,7 @@ public final class Perception {
     public var imageFormat: ImageFormat {
         didSet {
             UserDefaults.standard.set(imageFormat.rawValue, forKey: Self.imageFormatKey)
-            restart()
+            if options.backend == .remote, oldValue != imageFormat { restart() }
         }
     }
 
@@ -35,6 +35,7 @@ public final class Perception {
     /// Whether the running pipeline publishes frames for the inference service.
     @ObservationIgnored private var isServingRemote = false
     @ObservationIgnored private var recent = RecentResults()
+    @ObservationIgnored private var locations = LocationPublisher()
     private var presence: JBPresence?
     private static let imageFormatKey = "perception.imageFormat"
     private static let serviceName = "inference"
@@ -55,11 +56,11 @@ public final class Perception {
     /// Why the inference service cannot be selected, if it cannot.
     public var serverUnavailableReason: String? {
         guard sync.state == .connected else {
-            return String(localized: "Connect to the robot to use the inference server.")
+            return String(localized: "Connect to the hub to use server detection.")
         }
         let hasService = presence?.peers.contains { $0.role == .service && $0.name == Self.serviceName } ?? false
         return hasService ? nil :
-            String(localized: "No inference server is connected to the robot. Start it with just inference-dev.")
+            String(localized: "The inference server is offline.")
     }
 
     /// Follows the config and the hub's presence until cancelled.
@@ -77,6 +78,12 @@ public final class Perception {
             Topics.perceptionConfig,
             PerceptionOptions.config(sync.latest(Topics.perceptionConfig), selecting: backend),
         )
+    }
+
+    public func adjust(_ change: (inout JBPerceptionConfig) -> Void) {
+        var config = sync.latest(Topics.perceptionConfig) ?? PerceptionOptions.defaultConfig
+        change(&config)
+        sync.publish(Topics.perceptionConfig, config)
     }
 
     private func followConfig() async {
@@ -156,13 +163,33 @@ public final class Perception {
 
     private func show(_ result: FrameDetections) {
         latest = result
-        stats = recent.add(result)
-        if result.backend == .onDevice, sync.state == .connected {
-            sync.publish(
-                Topics.perceptionDetections,
-                result.contract(capturedAtUnixNs: sync.clock.hubTime(at: result.capturedAt)),
-            )
+        if let updated = recent.add(result) { stats = updated }
+        guard sync.state == .connected else { return }
+        let timestamp = sync.clock.hubTime(at: result.capturedAt)
+        if result.backend == .onDevice {
+            sync.publish(Topics.perceptionDetections, result.contract(capturedAtUnixNs: timestamp))
         }
+        guard spatial.depthEnabled, spatial.tracking == .tracking, spatial.state == .running,
+              spatial.camera.mode == .tracking, !spatial.camera.isSwitchingMode,
+              let roomID = spatial.maps.active?.id,
+              let located = locations.next(result, in: roomID, capturedAtUnixNs: timestamp) else { return }
+        sync.publish(Topics.perceptionLocatedDetections, located)
+    }
+}
+
+/// Rate-limit by send time, even if remote replies arrive in a burst.
+struct LocationPublisher {
+    private var last: (frameID: UInt64, sent: ContinuousClock.Instant)?
+
+    mutating func next(
+        _ result: FrameDetections, in roomID: UUID, capturedAtUnixNs: UInt64,
+        now: ContinuousClock.Instant = .now, date: Date = .now,
+    ) -> JBDetections? {
+        if let last, result.frameID <= last.frameID || now - last.sent < .milliseconds(334) { return nil }
+        guard (0 ... 1).contains(date.timeIntervalSince(result.capturedAt)),
+              let located = result.located(in: roomID, capturedAtUnixNs: capturedAtUnixNs) else { return nil }
+        last = (result.frameID, now)
+        return located
     }
 }
 
@@ -178,13 +205,16 @@ public struct DetectionStats: Equatable, Sendable {
 private struct RecentResults {
     private static let window = 20
     private var results: [FrameDetections] = []
+    private var lastReport = Date.distantPast
 
     mutating func add(_ result: FrameDetections) -> DetectionStats? {
         results.append(result)
         if results.count > Self.window {
             results.removeFirst()
         }
-        guard let first = results.first, results.count > 1 else { return nil }
+        guard let first = results.first, results.count > 1,
+              result.receivedAt.timeIntervalSince(lastReport) >= 0.25 else { return nil }
+        lastReport = result.receivedAt
         let span = result.receivedAt.timeIntervalSince(first.receivedAt)
         return DetectionStats(
             framesPerSecond: span > 0 ? Double(results.count - 1) / span : 0,

@@ -42,7 +42,10 @@ let package = Package(
             name: "FeatureHome",
             dependencies: ["JBotDesign", "JBotMap", "JBotSync", "JBotSpatial", "JBotPerception", "JBotContracts"],
         ),
-        .target(name: "FeatureSidebar", dependencies: ["JBotDesign", "JBotSync", "JBotSpatial", "JBotContracts"]),
+        .target(
+            name: "FeatureSidebar",
+            dependencies: ["JBotDesign", "JBotSync", "JBotSpatial", "JBotContracts"],
+        ),
         .target(
             name: "FeatureSettings",
             dependencies: [

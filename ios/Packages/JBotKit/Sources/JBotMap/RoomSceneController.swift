@@ -10,6 +10,7 @@ public protocol RoomMapSource: AnyObject {
     var pose: DevicePose? { get }
     /// Recent floor positions (x, z), oldest first.
     var trail: [SIMD2<Float>] { get }
+    var route: FloorRoute? { get }
     var room: RoomGeometry? { get }
     /// The live camera, newest frame only, for the picture on the camera
     /// glyph; nil where there is no camera. Called only while the picture
@@ -58,9 +59,12 @@ final class RoomSceneController {
         let dropLine: ModelEntity
         /// The camera's point on the floor.
         let ground: Entity
+        let route: Entity
         let trail: ModelEntity
     }
 
+    var onFirstFrame: (() -> Void)?
+    private var hasRendered = false
     private var parts: Parts?
     private var subscription: EventSubscription?
     private var source: (any RoomMapSource)?
@@ -80,6 +84,7 @@ final class RoomSceneController {
     private var shownRoomID: UUID?
     private var shownPose: DevicePose?
     private var shownLens: CameraLens?
+    private var shownRoute: FloorRoute?
     private var shownTrail: [SIMD2<Float>] = []
     private var shownCamera: OrbitCamera?
     /// Metres per point at the orbit target, in `lineScaleStep` steps.
@@ -115,6 +120,7 @@ final class RoomSceneController {
         let edges = ModelEntity()
         let dropLine = ModelEntity()
         let ground = Entity()
+        let route = Entity()
         let trail = ModelEntity()
         sort(picture, .picture)
         sort(dropLine, .ground)
@@ -123,7 +129,7 @@ final class RoomSceneController {
         glyph.addChild(glyphEdges)
         device.addChild(glyph)
         let room = Entity()
-        for child in [camera, Self.makeLight(), room, edges, trail, ground, dropLine, device] {
+        for child in [camera, Self.makeLight(), room, edges, route, trail, ground, dropLine, device] {
             root.addChild(child)
         }
         for entity in [device, ground, dropLine] {
@@ -140,6 +146,7 @@ final class RoomSceneController {
             picture: picture,
             dropLine: dropLine,
             ground: ground,
+            route: route,
             trail: trail,
         )
         content.add(root)
@@ -175,7 +182,12 @@ final class RoomSceneController {
     ) {
         self.source = source
         self.assets = assets
-        self.lens = lens
+        if self.lens != lens {
+            let refit = isFramed && follow == .off && goal == overview()
+            self.lens = lens
+            shownCamera = nil
+            if refit, lens.size.width > 0, lens.size.height > 0 { goal = overview() }
+        }
         self.reducesMotion = reducesMotion
         self.onFollowChange = onFollowChange
         if !isFramed {
@@ -184,13 +196,13 @@ final class RoomSceneController {
         follow = camera.follow
         if palette != self.palette {
             self.palette = palette
-            restyle()
+            if isFramed { restyle() }
         }
         if showsCameraView != self.showsCameraView {
             self.showsCameraView = showsCameraView
             parts?.glyph.isEnabled = showsCameraView
         }
-        feedPicture(showsCameraView)
+        feedPicture(showsCameraView && shownPose != nil)
     }
 
     /// Stops reading camera frames; call when the view leaves the screen.
@@ -202,7 +214,8 @@ final class RoomSceneController {
     /// `pictureInterval` apart; frames in between are dropped at once.
     private func feedPicture(_ isOn: Bool) {
         guard isOn else {
-            pictureFeed?.cancel()
+            guard let feed = pictureFeed else { return }
+            feed.cancel()
             pictureFeed = nil
             showsLivePicture = false
             stylePicture()
@@ -218,7 +231,7 @@ final class RoomSceneController {
             for await frame in frames {
                 guard clock.now >= next else { continue }
                 next = clock.now + Self.pictureInterval
-                guard let self else { return }
+                guard !Task.isCancelled, let self else { return }
                 cameraPicture?.show(frame)
                 if !showsLivePicture {
                     showsLivePicture = true
@@ -250,18 +263,24 @@ final class RoomSceneController {
         if !isFramed || room?.id != shownRoomID {
             show(room, entering: !isFramed)
         }
-        placeCamera(at: source.pose)
+        let pose = source.pose
+        placeCamera(at: pose)
         drawTrail(source.trail)
-        followMarker(source.pose)
+        drawRoute(source.route)
+        followMarker(pose)
         moveCamera(elapsed: elapsed)
+        if hasRendered, let ready = onFirstFrame {
+            onFirstFrame = nil
+            ready()
+        }
+        hasRendered = shownCamera != nil
     }
 
     private func show(_ room: RoomGeometry?, entering: Bool) {
         shownRoomID = room?.id
         floorHeight = room?.floorHeight ?? 0
         limits = OrbitLimits(extent: room?.extent, floorHeight: floorHeight)
-        shownPose = nil
-        shownTrail = []
+        placeCamera(at: nil)
         restyle()
         let overview = overview()
         if entering, let orbit = saved.orbit, saved.roomID == room?.id {
@@ -286,6 +305,7 @@ final class RoomSceneController {
         let point = model(ground.point, palette.groundPoint, layer: .ground)
         point.position.y = 0.002
         parts.ground.addChild(point)
+        parts.ground.addChild(model(ground.heading, palette.groundPoint, layer: .ground))
         parts.dropLine.model = ModelComponent(mesh: ground.dropLine, materials: [palette.dropLine])
         parts.trail.model?.materials = [palette.trail]
         self.parts = parts
@@ -315,8 +335,7 @@ final class RoomSceneController {
         let dropWidth = Self.glyphEdgePoints * lineScale
         parts.dropLine.scale.x = dropWidth
         parts.dropLine.scale.z = dropWidth
-        shownTrail = []
-        drawTrail(source?.trail ?? [])
+        drawTrail(source?.trail ?? [], force: true)
     }
 
     private func makeRoom(from assets: RoomSceneAssets, palette: ScenePalette) -> Entity {
@@ -358,19 +377,22 @@ final class RoomSceneController {
     /// point; the glyph's meshes change only with the lens.
     private func placeCamera(at pose: DevicePose?) {
         guard pose != shownPose, let parts else { return }
-        shownPose = pose
-        for entity in [parts.device, parts.ground, parts.dropLine] {
-            entity.isEnabled = pose != nil
+        if (shownPose == nil) != (pose == nil) {
+            for entity in [parts.device, parts.ground, parts.dropLine] {
+                entity.isEnabled = pose != nil
+            }
+            feedPicture(showsCameraView && pose != nil)
         }
+        shownPose = pose
         guard let pose else { return }
         shapeCamera(pose.lens)
         parts.device.transform = Transform(scale: .one, rotation: pose.orientation, translation: pose.position)
         let floorPoint = SIMD3(pose.position.x, floorHeight, pose.position.z)
         parts.ground.position = floorPoint + SIMD3(0, SceneLayer.ground.height, 0)
+        parts.ground.orientation = simd_quatf(angle: OrbitCamera.yaw(facing: pose.planarHeading), axis: [0, 1, 0])
         let height = max(pose.position.y - floorHeight, 0.001)
-        parts.dropLine.position = floorPoint
+        parts.dropLine.position = floorPoint + SIMD3(0, height / 2, 0)
         parts.dropLine.scale.y = height
-        parts.dropLine.position.y += height / 2
     }
 
     private func shapeCamera(_ lens: CameraLens?) {
@@ -393,10 +415,46 @@ final class RoomSceneController {
         parts.glyph.isEnabled = showsCameraView
     }
 
-    private func drawTrail(_ trail: [SIMD2<Float>]) {
+    private func drawRoute(_ route: FloorRoute?) {
+        guard route != shownRoute, let parts, let assets, let palette else { return }
+        shownRoute = route
+        parts.route.children.removeAll()
+        guard let route else { return }
+        let height = route.floorHeight + SceneLayer.route.height
+        let markingHeight = route.floorHeight + SceneLayer.routeMarkings.height
+        var markings = MeshData()
+        for condition in FloorRoute.Condition.allCases {
+            var band = MeshData()
+            for panel in route.panels where panel.condition == condition {
+                let corners = panel.corners
+                band.addFace(corners.map { SIMD3($0.x, height, $0.y) })
+                for (a, b) in [(0, 3), (1, 2)] {
+                    markings.addFloorStrip(along: [corners[a], corners[b]], width: 0.008, height: markingHeight)
+                }
+            }
+            if !band.isEmpty {
+                parts.route.addChild(model(
+                    assets.resource(band, named: "route"),
+                    palette.route(condition),
+                    layer: .route,
+                ))
+            }
+        }
+        for arrow in route.arrows {
+            markings.addFloorStrip(along: arrow, width: 0.014, height: markingHeight)
+        }
+        parts.route.addChild(model(
+            assets.resource(markings, named: "route markings"),
+            palette.routeMarkings,
+            layer: .routeMarkings,
+        ))
+    }
+
+    private func drawTrail(_ trail: [SIMD2<Float>], force: Bool = false) {
         // The trail only grows at its end, drops its start or clears.
-        guard trail.count != shownTrail.count || trail.last != shownTrail.last || trail.first != shownTrail.first,
-              let parts, let palette, let assets else { return }
+        guard force || trail.count != shownTrail.count || trail.last != shownTrail.last || trail.first != shownTrail
+            .first,
+            let parts, let palette, let assets else { return }
         shownTrail = trail
         var band = MeshData()
         let width = min(max(Self.trailPoints * lineScale, 0.008), 0.06)
@@ -416,8 +474,26 @@ final class RoomSceneController {
         self.goal = goal.clamped(to: limits)
     }
 
+    func furnitureName(at point: CGPoint) -> String? {
+        guard let camera = shownCamera, let room = source?.room else { return nil }
+        let ray = camera.orientation.act(SIMD3<Float>(
+            Float(point.x - lens.size.width / 2),
+            Float(lens.size.height / 2 - point.y),
+            -lens.focalLength,
+        ))
+        var closest = Float.infinity
+        var name: String?
+        for object in room.objects {
+            if let distance = object.box.hitDistance(from: camera.eye, along: ray), distance < closest {
+                closest = distance
+                name = object.category.replacingOccurrences(of: "_", with: " ").capitalized
+            }
+        }
+        return name
+    }
+
     private func moveCamera(elapsed: Double) {
-        guard let goal, var current, let parts else { return }
+        guard let goal, var current, let parts, current != goal || current != shownCamera else { return }
         if reducesMotion {
             current = goal
         } else {
@@ -433,7 +509,7 @@ final class RoomSceneController {
         // Keep the glyph legible from far away without dominating; up close it grows on screen anyway.
         let legible = min(max(current.distance / 9, 0.6), 1.25)
         parts.glyph.scale = SIMD3(repeating: legible)
-        parts.ground.scale = SIMD3(repeating: legible)
+        parts.ground.scale = SIMD3(repeating: max(legible, 100 * current.distance / lens.focalLength))
         let step = (log(current.distance / lens.focalLength) / log(Self.lineScaleStep)).rounded()
         let scale = pow(Self.lineScaleStep, step)
         if scale != lineScale {

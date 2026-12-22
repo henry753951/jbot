@@ -35,7 +35,9 @@ public struct RemoteDetector: Detector {
                 for await message in sync.subscribe(Topics.perceptionDetections) where message.backend == .remote {
                     guard let frame = published.frame(message.frameID, capturedAtUnixNs: message.capturedAtUnixNs)
                     else { continue }
-                    continuation.yield(FrameDetections(message, imageSize: frame.size, capturedAt: frame.capturedAt))
+                    var result = FrameDetections(message, imageSize: frame.size, capturedAt: frame.capturedAt)
+                    result.depth = frame.depth
+                    continuation.yield(result)
                 }
             }
             continuation.onTermination = { _ in
@@ -76,6 +78,7 @@ public struct RemoteDetector: Detector {
                     published.record(message.frameID, capturedAtUnixNs: message.capturedAtUnixNs, PublishedFrame(
                         capturedAt: frame.capturedAt,
                         size: size,
+                        depth: frame.depth,
                     ))
                     sync.publish(Topics.cameraFrame, message)
                 }
@@ -89,6 +92,7 @@ public struct RemoteDetector: Detector {
 struct PublishedFrame: Sendable {
     let capturedAt: Date
     let size: CGSize
+    var depth: DepthGrid?
 }
 
 /// The frames published lately, to match the service's results to them;

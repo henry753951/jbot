@@ -9,6 +9,27 @@ public struct OrientedBox: Equatable, Sendable {
     public var center: SIMD3<Float>
     public var rotation: simd_quatf
     public var size: SIMD3<Float>
+
+    /// Intersect a picking ray in box-local coordinates.
+    func hitDistance(from eye: SIMD3<Float>, along direction: SIMD3<Float>) -> Float? {
+        let origin = rotation.inverse.act(eye - center)
+        let ray = rotation.inverse.act(direction)
+        var near: Float = 0
+        var far = Float.infinity
+        for i in 0 ..< 3 {
+            let half = size[i] * 0.5
+            if abs(ray[i]) < 1e-6 {
+                if abs(origin[i]) > half { return nil }
+                continue
+            }
+            let a = (-half - origin[i]) / ray[i]
+            let b = (half - origin[i]) / ray[i]
+            near = max(near, min(a, b))
+            far = min(far, max(a, b))
+            if far < near { return nil }
+        }
+        return near
+    }
 }
 
 /// An axis-aligned box in the room map frame, in metres.
@@ -75,6 +96,7 @@ public struct RoomGeometry: Identifiable, Sendable {
     }
 
     public struct Furniture: Equatable, Sendable {
+        public var category: String
         public var kind: FurnitureKind
         public var box: OrientedBox
     }
@@ -149,7 +171,7 @@ public struct RoomGeometry: Identifiable, Sendable {
         }
 
         objects = map.objects.map {
-            Furniture(kind: FurnitureKind(category: $0.category), box: OrientedBox(
+            Furniture(category: $0.category, kind: FurnitureKind(category: $0.category), box: OrientedBox(
                 center: $0.pose.simdPosition,
                 rotation: $0.pose.simdOrientation,
                 size: simd_max($0.size.simd, SIMD3(repeating: 0.02)),

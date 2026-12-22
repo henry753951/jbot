@@ -29,7 +29,18 @@ public final class RoomMapLibrary {
             logger.error("Listing room maps failed: \(error.localizedDescription)")
         }
         let activeID = defaults.string(forKey: Self.activeKey).flatMap(UUID.init(uuidString:))
-        setActive(records.first { $0.id == activeID })
+        if let map = records.first(where: { $0.id == activeID }) { setActive(map) }
+    }
+
+    /// A partial snapshot would delete valid maps from the hub. Leave its previous
+    /// library in place if any saved record or layout is unreadable.
+    public func snapshot() async -> JBRoomLibrary? {
+        do {
+            return try await store.snapshot(of: records)
+        } catch {
+            logger.error("Reading room library failed: \(error.localizedDescription)")
+            return nil
+        }
     }
 
     public func rename(_ map: RoomMapRecord, to name: String) throws {
@@ -46,6 +57,9 @@ public final class RoomMapLibrary {
         precondition(active?.id != map.id, "Deactivate a map before deleting it")
         try store.delete(map.id)
         records.removeAll { $0.id == map.id }
+        if defaults.string(forKey: Self.activeKey) == map.id.uuidString {
+            defaults.removeObject(forKey: Self.activeKey)
+        }
         logger.info("Deleted map \(map.id)")
     }
 
@@ -54,23 +68,33 @@ public final class RoomMapLibrary {
     @discardableResult
     func setActive(_ map: RoomMapRecord?) -> Bool {
         guard let map else {
-            active = nil
-            activeLayout = nil
-            defaults.removeObject(forKey: Self.activeKey)
+            // Session startup can pass nil after an unsuccessful restore.
+            if active != nil { defaults.removeObject(forKey: Self.activeKey) }
+            suspendActiveMap()
             return true
         }
         do {
-            var layout = try store.layout(for: map.id)
-            layout.name = map.name
-            active = map
-            activeLayout = layout
-            defaults.set(map.id.uuidString, forKey: Self.activeKey)
+            try activate(map, layout: store.layout(for: map.id))
             return true
         } catch {
             logger.error("Reading layout of map \(map.id) failed: \(error.localizedDescription)")
-            setActive(nil)
+            suspendActiveMap()
             return false
         }
+    }
+
+    /// A failed read must not erase the user's choice for the next launch.
+    func suspendActiveMap() {
+        active = nil
+        activeLayout = nil
+    }
+
+    private func activate(_ map: RoomMapRecord, layout: JBRoomMap) {
+        var named = layout
+        named.name = map.name
+        active = map
+        activeLayout = named
+        defaults.set(map.id.uuidString, forKey: Self.activeKey)
     }
 
     func worldMap(for map: RoomMapRecord) throws -> Data {
@@ -79,9 +103,10 @@ public final class RoomMapLibrary {
 
     /// Saves a new map off the main actor and makes it active.
     func add(_ record: RoomMapRecord, worldMap: Data, layout: JBRoomMap, room: Data?) async throws {
+        guard layout.id == record.id.uuidString else { throw RoomMapStore.StoreError.invalidLayout(record.id) }
         try await Self.write(record, worldMap: worldMap, layout: layout, room: room, to: store)
         records.insert(record, at: 0)
-        setActive(record)
+        activate(record, layout: layout)
         logger.info("Saved map \(record.id): world map \(worldMap.count) bytes, \(layout.surfaces.count) surfaces")
     }
 

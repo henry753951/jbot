@@ -63,6 +63,7 @@ public final class SyncClient {
     @ObservationIgnored private var outbox: AsyncStream<Data>.Continuation?
     /// Stream samples too large for a datagram (camera frames), newest only, so
     /// a slow link drops old samples instead of queueing calls behind them.
+    @ObservationIgnored private var surfaceOutbox: AsyncStream<Data>.Continuation?
     @ObservationIgnored private var largeSampleOutbox: AsyncStream<Data>.Continuation?
     @ObservationIgnored private var lastReceived = ContinuousClock.now
     @ObservationIgnored private var datagramOutbox: AsyncStream<Data>.Continuation?
@@ -142,7 +143,10 @@ public final class SyncClient {
         var frame = JBFrame()
         frame.publish = publish
         let data = Self.serialize(frame)
-        if topic.kind == .stream, data.count <= Self.maxDatagramBytes, let datagramOutbox {
+        if topic.name == Topics.spatialSurfaceUpdate.name, let surfaceOutbox {
+            // Keep a snapshot and the following patches on the same transport.
+            surfaceOutbox.yield(data)
+        } else if topic.kind == .stream, data.count <= Self.maxDatagramBytes, let datagramOutbox {
             datagramOutbox.yield(data)
         } else if topic.kind == .stream, data.count > Self.maxDatagramBytes, let largeSampleOutbox {
             largeSampleOutbox.yield(data)
@@ -274,6 +278,8 @@ public final class SyncClient {
             of: Data.self,
             bufferingPolicy: .bufferingNewest(1),
         )
+        let (surfaces, surfaceOutbox) = AsyncStream.makeStream(of: Data.self, bufferingPolicy: .bufferingNewest(1))
+        self.surfaceOutbox = surfaceOutbox
         let (welcomes, welcomeContinuation) = AsyncStream.makeStream(of: JBWelcome.self)
         self.outbox = outbox
         self.largeSampleOutbox = largeSampleOutbox
@@ -285,6 +291,8 @@ public final class SyncClient {
             self.welcomes = nil
             outbox.finish()
             largeSampleOutbox.finish()
+            self.surfaceOutbox = nil
+            surfaceOutbox.finish()
             welcomeContinuation.finish()
             connection.close()
             for continuation in pendingCalls.values {
@@ -314,7 +322,12 @@ public final class SyncClient {
                     try await connection.send(message)
                 }
             }
-            // A second sender, so at most one large sample is ever ahead of a call.
+            // Independent bounded senders keep a camera burst from discarding a map update.
+            group.addTask {
+                for await message in surfaces {
+                    try await connection.send(message)
+                }
+            }
             group.addTask {
                 for await message in largeSamples {
                     try await connection.send(message)
