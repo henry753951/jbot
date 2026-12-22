@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JetBot｜手機支架配置試算</title>
+<style>body{font:16px/1.65 system-ui;color:#17364a;max-width:970px;margin:auto;padding:3vw;background:#f5f8fa}svg,section{background:white;border-radius:16px;width:100%}section{box-sizing:border-box;padding:20px;margin:16px 0}h1,h2{line-height:1.3}small,b{color:#00786f}input{width:72px;padding:5px;border:1px solid #aac0ce;border-radius:5px}label{display:inline-block;margin:5px}table{width:100%;text-align:left;border-collapse:collapse}td,th{border-bottom:1px solid #dae5eb;padding:6px}section{overflow:auto}</style>
+<small>JBOT　 /　01　 機構預研　 ·　 尺寸 mm</small><h1>橫置手機，鏡頭在上</h1>
+<svg viewBox="0 0 960 365" fill="#17364a" font-size="16">
+<text x="30" y="35">車頭看向手機背面</text><text x="540" y="35">側視　／　車頭 →</text>
+<rect x="48" y="70" width="405" height="195" rx="36" fill="#e3edf3" stroke="#7f9cae" stroke-width="3"/>
+<g transform="translate(501 0) scale(-1 1)" fill="#17364a"><circle cx="90" cy="110" r="19"/><circle cx="142" cy="110" r="19"/><circle cx="116" cy="158" r="19"/><circle cx="156" cy="158" r="10"/></g>
+<rect x="314" y="55" width="153" height="137" fill="none" stroke="#c26230" stroke-dasharray="5 4"/>
+<text x="143" y="160">背面開放散熱</text><text x="143" y="188">鏡頭區不跨樑</text>
+<path stroke="#00786f" stroke-width="14" fill="none" d="M69 221v51h362v-51M234 86V60h62v26M200 273v67m99-67v67"/>
+<text x="141" y="53">快拆鎖舌</text><text x="320" y="312">下托與止擋</text><text x="60" y="153">USB-C</text><path stroke="#17364a" stroke-width="5" d="M52 166H8"/>
+<path fill="#fff0da" d="M749 88L788 15H946V334H880Z"/><path stroke="#c26230" stroke-dasharray="6 4" d="M749 88L788 15M749 88L880 334M749 88H947"/>
+<text x="796" y="119">124° 禁入錐</text>
+<rect x="549" y="258" width="248" height="56" rx="6" fill="#a8c7cc"/><circle cx="707" cy="297" r="54" fill="#29475b"/><circle cx="707" cy="297" r="9" fill="white"/>
+<rect x="585" y="203" width="182" height="18" fill="#597480"/><rect x="611" y="156" width="81" height="47" fill="#7f9cae"/>
+<text x="623" y="185" fill="white">風扇</text>
+<rect x="717" y="57" width="19" height="125" rx="5" fill="#17364a"/><rect x="736" y="76" width="13" height="23" fill="#00786f"/>
+<path d="M711 172V189H747L783 256H765L729 192" fill="none" stroke="#00786f" stroke-width="7"/>
+<text x="554" y="100">螢幕朝後</text><text x="554" y="130">留進風距離</text><text x="806" y="277">原相機孔</text><path d="M779 255l28 9" stroke="#17364a"/>
+</svg>
+<small>概念示意，非等比例。圖中僅畫一側肋板，實際接觸區依 Clear 外形與按鍵位置調整。</small>
+<section><h2>支撐餘裕試算</h2>不填入假想車重。先量含電池、移除原相機後的車體。可將支架併入車體秤重，或另填支架欄位。質量用 g，座標用 mm。輪軸地面中心為原點，前、左、上為正。<div id="fields"></div>
+<p>支撐方式 <select id="mode"><option>後球三點</option><option>前球三點</option><option>四點共面</option></select></p>
+<table><thead><tr><th>配置</th><th>整車重心 x,y,z</th><th>靜態 mm</th><th>動態 mm</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="msg"></p>動態欄用給定的加速度及繞輪軸中點旋轉的瞬時合加速度，正值表示投影在內。剛體、水平地面、無滑動、忽略俯仰瞬態和慣性積。球有間隙時請分別檢查兩種三點狀態。四點欄僅適用四點同時承重。預填輪距取碰撞模型，手機視為幾何中心集中質量。</section>
+<script>
+const el=id=>document.getElementById(id)
+const groups=[['車體','重量','x','y','z'],['手機含殼','重量'],['支架','重量','x','y','z'],['支撐','輪距','後距','前距'],['運動','前加速度 m/s²','左加速度 m/s²','角速度 rad/s','角加速度 rad/s²']]
+let init=['','','','',199,0,0,0,0,120.4,82,38,0,0,0,0]
+el('fields').innerHTML=groups.map(([name,...xs])=>'<p><b>'+name+'</b> '+xs.map(x=>'<label>'+x+' <input type=number step=any value="'+init.shift()+'"></label>').join('')+'</p>').join('')
+function calc(){
+const v=[...document.querySelectorAll('input')].map(i=>i.valueAsNumber)
+let [m,x,y,z,p,s,u,w,h,t,r,f,a,b,o,k]=v
+el('rows').innerHTML=''
+if(v.some(n=>!Number.isFinite(n))||Math.min(m,p,t,r,f,z)<=0||s<0||h<0){el('msg').textContent='請填完整有效數據。預設 199 g 為裸機，支架 0 表示尚未計入。';return}
+el('msg').textContent='負值表示有翻覆趨勢。請分別輸入正、負加速度測試。'
+let d=t/2,j=el('mode').selectedIndex
+function margin(X,Y){let R=(d*(X+r)-r*Math.abs(Y))/Math.hypot(d,r),F=(d*(f-X)-f*Math.abs(Y))/Math.hypot(d,f);return j===0?Math.min(-X,R):j===1?Math.min(X,F):Math.min(R,F)}
+for(let [name,i,l] of [['A 橫置',12,172],['B 前低',60,110],['C 直立',12,211]]){
+let M=m+p+s,X=(m*x+s*u+p*i)/M,Y=(m*y+s*w)/M,Z=(m*z+s*h+p*l)/M
+let U=X-Z*(a-(o*o*X+k*Y)/1000)/9.81,V=Y-Z*(b+(k*X-o*o*Y)/1000)/9.81
+el('rows').innerHTML+='<tr><td>'+name+'</td><td>'+[X,Y,Z].map(n=>n.toFixed(2)).join(', ')+'</td><td>'+margin(X,Y).toFixed(2)+'</td><td>'+margin(U,V).toFixed(2)+'</td></tr>'
+}}
+document.oninput=calc;calc()
+</script></html>

@@ -25,5 +25,9 @@ paste the token into the phone under Settings > Hub > Access Token, and
 `just robot-deploy` installs it on the JetBot. The token travels unencrypted
 on the LAN; see "Access control" in [docs/architecture.md](docs/architecture.md).
 
+To install the phone app without Xcode, sideload the IPA from Releases with
+AltStore: [docs/install-iphone.md](docs/install-iphone.md) (Chinese). The
+printable phone mount is in [mechanical/](mechanical/README.md).
+
 See [AGENTS.md](AGENTS.md) for how the repository is organised and
 [docs/architecture.md](docs/architecture.md) for the design.

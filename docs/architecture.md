@@ -57,6 +57,12 @@ networking code exists on any platform.
 role that sent `Serve` for it; the hub relays each `Call` to it and the
 `Reply` back, and refuses the call itself when nobody serves it.
 
+A client can drop stream subscriptions with `Subscribe.remove_streams` without
+reconnecting. Removals apply before additions, affect only that session and
+do not recall in-flight frames. Older hubs ignore the field. The dashboard
+drops camera frames when hidden and resubscribes when visible and configured
+for remote detection. State subscriptions stay active for the whole session.
+
 **One server per command.** While one identity (role and `Hello.client_name`)
 serves a command topic on a live connection, the hub refuses a `Serve` for it
 from any other identity and closes that connection with
@@ -155,6 +161,39 @@ from costing latency or memory:
   sample. A slow consumer skips frames instead of falling behind. `state` and
   `command` frames are never dropped or reordered.
 
+### Live depth
+
+The saved RoomPlan layout remains the base map. In tracking mode the iPhone can
+optionally sample scene depth at 5 Hz. Its HUD draws translucent range bands, contours and foreground edges
+from a 33 × 25 sensor grid. Missing samples and discontinuities are left open.
+A visible browser displaying live depth, editing a route or following a shared
+route renews `spatial/surface_interest` every two seconds. Hiding the voxel
+layer does not disable collision checking for an active preview.
+While depth is enabled, the phone integrates samples locally even offline.
+Only a live lease (six seconds) enables publication of `spatial/surface_update`.
+Both topics are streams.
+Neither the raw depth image nor a mesh is uploaded or persisted by this feature.
+
+The phone packs 5 cm cells into fixed32 keys. Inside a 3 m horizontal radius
+of the camera, observations keep their last-seen time without expiring by age.
+Outside it, observations expire 30 s after last sighting. Three successive
+valid observations with a ray crossing a cell and returning over 10 cm farther
+can clear it earlier. Occlusion alone does not erase it. At 12,000 cells,
+evict older distant observations before nearby ones, preserving current hits.
+This memory is scoped to tracking and room, not persisted across restarts.
+Each delta carries only additions
+and removals. The phone uses its own newest-only WebSocket queue for this topic,
+keeping small deltas and large snapshots on the same transport, separate from
+camera samples. A static scene emits an empty revision every ten ticks so loss
+of the final patch is observable. On a missing revision or epoch change the viewer
+clears its replica and requests a snapshot on the next renewal. The viewer also
+expires silent replicas. A snapshot carries at most 48,000 bytes of cell keys.
+These are sampled surfaces. Unobserved cells have unknown occupancy.
+
+The on-device detector reads `on_device_max_fps` (default 20, maximum 30).
+Remote frame encoding still uses `max_fps` (phone limit 15). Both reduce the
+target rate by half when thermal state is serious or critical.
+
 ### Clock
 
 Scheduled actions ("start calibration at 14:32:00") and pose timestamps use the
@@ -251,3 +290,109 @@ wheel or be pure Python. Motors are driven directly over I2C.
 
 So that Xcode, Vite and the robot need no protobuf toolchain to build. CI runs
 `just gen-check` to catch drift.
+
+### Route preview
+
+The dashboard plans in the saved room's XZ plane, in metres. The editor's
+clearance is the distance from the rotation centre to the farthest part of
+the loaded robot plus a margin. The initial 20 cm is an example. The planner
+checks the floor and inflated obstacles, searches a bounded visibility graph,
+and checks the sampled curves again. A tight bend may require a pivot. This
+does not verify turning dynamics, moving obstacles or doorway clearance.
+
+Each edit replaces the non-persistent state on `spatial/route_preview` with
+the room ID, body width and length, clearance, up to 24 waypoints and up to 512 path vertices. The
+dashboard publishes both lists. The hub does not plan from raw waypoints.
+The phone uses local pose and camera geometry to project the preview.
+Clearing publishes the room ID with empty lists. No drive command consumes it.
+
+The blue ribbon is the width of the chassis swept along the centreline.
+The safety envelope is wider. For a centred pivot the radius is half the
+diagonal of the loaded body plus the selected margin. A sample 18 × 24 cm
+body and 5 cm margin yield a 20 cm radius. For an offset axle, enter twice
+the maximum overhang from the pivot along each axis. This bounds all four
+corners through turns, including rotations in place, but can reject a narrow
+passage that an orientation-aware planner could traverse.
+
+The browser renders observed cells as instanced 5 cm boxes. Ground samples
+within 5 cm of the floor use flat tiles, possible obstacles up to 52.5 cm use
+warm colours, and higher structure uses cooler colours. An absent 10 cm floor
+bin marks a segment unknown. Nearby observations can be arbitrarily old.
+Stream freshness does not establish individual cell freshness. No overlap in sampled data is not proof of free space.
+
+A new conflict triggers bounded eight-neighbour A* in a Web Worker on an
+8 cm lattice with a 12,000 node budget. A 25 cm spatial index retains the
+individual occupied columns. Edge, shortcut and smoothed path tests include
+half a voxel diagonal. The UI rechecks the worker result against the newest
+surface before publishing. User waypoints stay fixed. If no path is found,
+`no_route` withdraws the polyline and preserves the waypoints for retries.
+
+Changes are published over `spatial/route_preview`. A nonzero `depth_check`
+identifies the checked version. The browser echoes it as `active_check` on
+its interest stream so the phone can distinguish retained geometry from a
+live check without retransmitting the route every frame. Silent surface
+replicas expire after 5.5 seconds. After five seconds without a matching
+renewal, the phone labels the retained preview as map-only. Planning requires
+a visible dashboard and for voxel checking the phone must enable Depth.
+The drive agent never follows a preview.
+
+### Wheel response
+
+The robot compares applied duty and tracked phone motion to the calibrated
+model during steady forward travel. It publishes robust per-wheel ratios and
+spread on `calibration/observation`. Zero windows invalidates the reading.
+Both clients expire readings after 30 seconds and hide old sessions. Robot state
+combines live presence, control mode, calibration phase and wheel outputs.
+Direction describes applied duty, so a stuck wheel can still read Forward.
+
+The retained `drive/params.adaptive_trim` preference defaults to off. Turning
+it on does not initiate a calibration or produce any command. The robot uses
+at least five steady windows. With median absolute deviation at most 2% and
+a consistent 2–8% mismatch across the last three windows, the faster wheel
+can have up to 4% of its above-deadband output removed after saturation.
+This affects subsequent straight forward twists only. It cannot increase
+either duty, refresh a command timeout, or change a stored model or RL policy.
+Expected travel integrates applied wheel output so existing trim does not
+appear as a change of traction. The lease expires locally after 1.5 seconds.
+Tracking discontinuities, room changes, mode, mount and model changes discard
+old evidence. At 8% or larger sustained model or side-to-side deviation with
+spread at most 4%, the robot sends `check_calibration` for a nonblocking
+inspection prompt. No automatic test motion follows.
+
+A confirmed full calibration fits and saves the drive model and phone mount
+using the existing persistent state topics. Temporary trim is never written
+into the fitted parameters. The system retains the current model only.
+
+### Saved plans and live search
+
+The phone publishes a compact retained `spatial/room_library` snapshot when
+its local records change or the hub reconnects. The existing
+`spatial/room_map` remains the active localization frame. Only layout
+geometry, object types and section centers leave the phone on these topics.
+A failed library read preserves the previous snapshot. A valid empty snapshot
+clears the picker. The dashboard falls back to the active room only if no
+library has arrived. Browsing a scan never switches the phone's active map.
+
+The dashboard publishes `spatial/map_annotations` on explicit save. Each
+override set is keyed by room ID and original scan timestamp. Surface,
+object and section keys index immutable scan arrays. Custom rectangle
+centers and dimensions are in metres in the map XZ plane. Keep the stored
+ordering stable across renames and legacy imports. The editor and search
+use the same SVG renderer. Neither annotations nor estimated semantic
+boundaries are navigation constraints.
+
+The library and annotations are whole retained states. Geometry is never
+republished for annotation edits or pose changes. Annotation drafts detect
+changes already received from another editor. Simultaneous publishes can
+still overwrite each other. The publishing client's immediate local update
+does not acknowledge a durable write. Removed scan annotations are retained
+but never applied to another revision.
+
+With depth enabled, the phone joins detections with their capture-time
+geometry and emits `perception/located_detections` at most about 3 Hz.
+Search subscribes to positions only for an active room and online phone.
+Recent observations are session-local, limited to 60 seconds and 100 items.
+The remote thumbnail option consumes the existing camera stream only while
+visible, buffers up to 24 compressed frames, 4 MiB or 2 seconds, and joins
+on both frame ID and capture timestamp. At most one decode runs at once.
+Thumbnails and dynamic positions are never saved in map annotations.
