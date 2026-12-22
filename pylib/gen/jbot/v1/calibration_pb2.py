@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x19jbot/v1/calibration.proto\x12\x07jbot.v1\";\n\x10StartCalibration\x12\'\n\x10start_at_unix_ns\x18\x01 \x01(\x06R\rstartAtUnixNs\"\x13\n\x11\x43\x61ncelCalibration\"\xa3\x01\n\x11\x43\x61librationStatus\x12/\n\x05phase\x18\x01 \x01(\x0e\x32\x19.jbot.v1.CalibrationPhaseR\x05phase\x12\'\n\x10start_at_unix_ns\x18\x02 \x01(\x06R\rstartAtUnixNs\x12\x1a\n\x08progress\x18\x03 \x01(\x02R\x08progress\x12\x18\n\x07message\x18\x04 \x01(\tR\x07message*\xd0\x01\n\x10\x43\x61librationPhase\x12!\n\x1d\x43\x41LIBRATION_PHASE_UNSPECIFIED\x10\x00\x12\x1a\n\x16\x43\x41LIBRATION_PHASE_IDLE\x10\x01\x12\x1f\n\x1b\x43\x41LIBRATION_PHASE_SCHEDULED\x10\x02\x12\x1d\n\x19\x43\x41LIBRATION_PHASE_RUNNING\x10\x03\x12\x1f\n\x1b\x43\x41LIBRATION_PHASE_SUCCEEDED\x10\x04\x12\x1c\n\x18\x43\x41LIBRATION_PHASE_FAILED\x10\x05\x42\x61\n\x0b\x63om.jbot.v1B\x10\x43\x61librationProtoP\x01\xa2\x02\x03JXX\xaa\x02\x07Jbot.V1\xba\x02\x02JB\xca\x02\x07Jbot\\V1\xe2\x02\x13Jbot\\V1\\GPBMetadata\xea\x02\x08Jbot::V1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x19jbot/v1/calibration.proto\x12\x07jbot.v1\";\n\x10StartCalibration\x12\'\n\x10start_at_unix_ns\x18\x01 \x01(\x06R\rstartAtUnixNs\"\x13\n\x11\x43\x61ncelCalibration\"\xa3\x01\n\x11\x43\x61librationStatus\x12/\n\x05phase\x18\x01 \x01(\x0e\x32\x19.jbot.v1.CalibrationPhaseR\x05phase\x12\'\n\x10start_at_unix_ns\x18\x02 \x01(\x06R\rstartAtUnixNs\x12\x1a\n\x08progress\x18\x03 \x01(\x02R\x08progress\x12\x18\n\x07message\x18\x04 \x01(\tR\x07message\"\x9c\x02\n\x10\x44riveObservation\x12\x18\n\x07windows\x18\x01 \x01(\rR\x07windows\x12\x1d\n\nleft_ratio\x18\x02 \x01(\x02R\tleftRatio\x12\x1f\n\x0bright_ratio\x18\x03 \x01(\x02R\nrightRatio\x12\x16\n\x06spread\x18\x04 \x01(\x02R\x06spread\x12-\n\x13\x63\x61ptured_at_unix_ns\x18\x05 \x01(\x06R\x10\x63\x61pturedAtUnixNs\x12\x1b\n\tleft_trim\x18\x06 \x01(\x02R\x08leftTrim\x12\x1d\n\nright_trim\x18\x07 \x01(\x02R\trightTrim\x12+\n\x11\x63heck_calibration\x18\x08 \x01(\x08R\x10\x63heckCalibration*\xd0\x01\n\x10\x43\x61librationPhase\x12!\n\x1d\x43\x41LIBRATION_PHASE_UNSPECIFIED\x10\x00\x12\x1a\n\x16\x43\x41LIBRATION_PHASE_IDLE\x10\x01\x12\x1f\n\x1b\x43\x41LIBRATION_PHASE_SCHEDULED\x10\x02\x12\x1d\n\x19\x43\x41LIBRATION_PHASE_RUNNING\x10\x03\x12\x1f\n\x1b\x43\x41LIBRATION_PHASE_SUCCEEDED\x10\x04\x12\x1c\n\x18\x43\x41LIBRATION_PHASE_FAILED\x10\x05\x42\x61\n\x0b\x63om.jbot.v1B\x10\x43\x61librationProtoP\x01\xa2\x02\x03JXX\xaa\x02\x07Jbot.V1\xba\x02\x02JB\xca\x02\x07Jbot\\V1\xe2\x02\x13Jbot\\V1\\GPBMetadata\xea\x02\x08Jbot::V1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,12 +32,14 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'jbot.v1.calibration_pb2', _
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'\n\013com.jbot.v1B\020CalibrationProtoP\001\242\002\003JXX\252\002\007Jbot.V1\272\002\002JB\312\002\007Jbot\\V1\342\002\023Jbot\\V1\\GPBMetadata\352\002\010Jbot::V1'
-  _globals['_CALIBRATIONPHASE']._serialized_start=287
-  _globals['_CALIBRATIONPHASE']._serialized_end=495
+  _globals['_CALIBRATIONPHASE']._serialized_start=574
+  _globals['_CALIBRATIONPHASE']._serialized_end=782
   _globals['_STARTCALIBRATION']._serialized_start=38
   _globals['_STARTCALIBRATION']._serialized_end=97
   _globals['_CANCELCALIBRATION']._serialized_start=99
   _globals['_CANCELCALIBRATION']._serialized_end=118
   _globals['_CALIBRATIONSTATUS']._serialized_start=121
   _globals['_CALIBRATIONSTATUS']._serialized_end=284
+  _globals['_DRIVEOBSERVATION']._serialized_start=287
+  _globals['_DRIVEOBSERVATION']._serialized_end=571
 # @@protoc_insertion_point(module_scope)

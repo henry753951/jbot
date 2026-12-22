@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from jbot.v1 import common_pb2 as jbot_dot_v1_dot_common__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x15jbot/v1/spatial.proto\x12\x07jbot.v1\x1a\x14jbot/v1/common.proto\"\x91\x01\n\tPhonePose\x12!\n\x04pose\x18\x01 \x01(\x0b\x32\r.jbot.v1.PoseR\x04pose\x12\x32\n\x08tracking\x18\x02 \x01(\x0e\x32\x16.jbot.v1.TrackingStateR\x08tracking\x12-\n\x13\x63\x61ptured_at_unix_ns\x18\x03 \x01(\x06R\x10\x63\x61pturedAtUnixNs\"\x80\x01\n\x0bRoomSurface\x12(\n\x04kind\x18\x01 \x01(\x0e\x32\x14.jbot.v1.SurfaceKindR\x04kind\x12!\n\x04pose\x18\x02 \x01(\x0b\x32\r.jbot.v1.PoseR\x04pose\x12$\n\x04size\x18\x03 \x01(\x0b\x32\x10.jbot.v1.Vector3R\x04size\"q\n\nRoomObject\x12\x1a\n\x08\x63\x61tegory\x18\x01 \x01(\tR\x08\x63\x61tegory\x12!\n\x04pose\x18\x02 \x01(\x0b\x32\r.jbot.v1.PoseR\x04pose\x12$\n\x04size\x18\x03 \x01(\x0b\x32\x10.jbot.v1.Vector3R\x04size\"\xbb\x01\n\x07RoomMap\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n\x04name\x18\x02 \x01(\tR\x04name\x12+\n\x12scanned_at_unix_ns\x18\x03 \x01(\x06R\x0fscannedAtUnixNs\x12\x30\n\x08surfaces\x18\x04 \x03(\x0b\x32\x14.jbot.v1.RoomSurfaceR\x08surfaces\x12-\n\x07objects\x18\x05 \x03(\x0b\x32\x13.jbot.v1.RoomObjectR\x07objects\"Y\n\nPhoneMount\x12\x1b\n\tforward_m\x18\x01 \x01(\x02R\x08\x66orwardM\x12\x15\n\x06left_m\x18\x02 \x01(\x02R\x05leftM\x12\x17\n\x07yaw_rad\x18\x03 \x01(\x02R\x06yawRad*\xa4\x01\n\rTrackingState\x12\x1e\n\x1aTRACKING_STATE_UNSPECIFIED\x10\x00\x12\x19\n\x15TRACKING_STATE_NO_MAP\x10\x01\x12\x1f\n\x1bTRACKING_STATE_RELOCALIZING\x10\x02\x12\x1b\n\x17TRACKING_STATE_TRACKING\x10\x03\x12\x1a\n\x16TRACKING_STATE_LIMITED\x10\x04*\xa4\x01\n\x0bSurfaceKind\x12\x1c\n\x18SURFACE_KIND_UNSPECIFIED\x10\x00\x12\x15\n\x11SURFACE_KIND_WALL\x10\x01\x12\x15\n\x11SURFACE_KIND_DOOR\x10\x02\x12\x17\n\x13SURFACE_KIND_WINDOW\x10\x03\x12\x18\n\x14SURFACE_KIND_OPENING\x10\x04\x12\x16\n\x12SURFACE_KIND_FLOOR\x10\x05\x42]\n\x0b\x63om.jbot.v1B\x0cSpatialProtoP\x01\xa2\x02\x03JXX\xaa\x02\x07Jbot.V1\xba\x02\x02JB\xca\x02\x07Jbot\\V1\xe2\x02\x13Jbot\\V1\\GPBMetadata\xea\x02\x08Jbot::V1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x15jbot/v1/spatial.proto\x12\x07jbot.v1\x1a\x14jbot/v1/common.proto\"\xaa\x01\n\tPhonePose\x12!\n\x04pose\x18\x01 \x01(\x0b\x32\r.jbot.v1.PoseR\x04pose\x12\x32\n\x08tracking\x18\x02 \x01(\x0e\x32\x16.jbot.v1.TrackingStateR\x08tracking\x12-\n\x13\x63\x61ptured_at_unix_ns\x18\x03 \x01(\x06R\x10\x63\x61pturedAtUnixNs\x12\x17\n\x07room_id\x18\x04 \x01(\tR\x06roomId\"\xac\x01\n\x0bRoomSurface\x12(\n\x04kind\x18\x01 \x01(\x0e\x32\x14.jbot.v1.SurfaceKindR\x04kind\x12!\n\x04pose\x18\x02 \x01(\x0b\x32\r.jbot.v1.PoseR\x04pose\x12$\n\x04size\x18\x03 \x01(\x0b\x32\x10.jbot.v1.Vector3R\x04size\x12*\n\x07polygon\x18\x04 \x03(\x0b\x32\x10.jbot.v1.Vector3R\x07polygon\"q\n\nRoomObject\x12\x1a\n\x08\x63\x61tegory\x18\x01 \x01(\tR\x08\x63\x61tegory\x12!\n\x04pose\x18\x02 \x01(\x0b\x32\r.jbot.v1.PoseR\x04pose\x12$\n\x04size\x18\x03 \x01(\x0b\x32\x10.jbot.v1.Vector3R\x04size\"\xed\x01\n\x07RoomMap\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n\x04name\x18\x02 \x01(\tR\x04name\x12+\n\x12scanned_at_unix_ns\x18\x03 \x01(\x06R\x0fscannedAtUnixNs\x12\x30\n\x08surfaces\x18\x04 \x03(\x0b\x32\x14.jbot.v1.RoomSurfaceR\x08surfaces\x12-\n\x07objects\x18\x05 \x03(\x0b\x32\x13.jbot.v1.RoomObjectR\x07objects\x12\x30\n\x08sections\x18\x06 \x03(\x0b\x32\x14.jbot.v1.RoomSectionR\x08sections\"M\n\x0bRoomSection\x12\x14\n\x05label\x18\x01 \x01(\tR\x05label\x12(\n\x06\x63\x65nter\x18\x02 \x01(\x0b\x32\x10.jbot.v1.Vector3R\x06\x63\x65nter\"3\n\x0bRoomLibrary\x12$\n\x04maps\x18\x01 \x03(\x0b\x32\x10.jbot.v1.RoomMapR\x04maps\"\x8c\x01\n\x08MapLabel\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n\x04text\x18\x02 \x01(\tR\x04text\x12(\n\x06\x63\x65nter\x18\x03 \x01(\x0b\x32\x10.jbot.v1.Vector3R\x06\x63\x65nter\x12\x17\n\x07width_m\x18\x04 \x01(\x02R\x06widthM\x12\x17\n\x07\x64\x65pth_m\x18\x05 \x01(\x02R\x06\x64\x65pthM\"\x93\x01\n\nRoomLabels\x12\x17\n\x07room_id\x18\x01 \x01(\tR\x06roomId\x12+\n\x12scanned_at_unix_ns\x18\x02 \x01(\x06R\x0fscannedAtUnixNs\x12)\n\x06labels\x18\x03 \x03(\x0b\x32\x11.jbot.v1.MapLabelR\x06labels\x12\x14\n\x05title\x18\x04 \x01(\tR\x05title\";\n\x0eMapAnnotations\x12)\n\x05rooms\x18\x01 \x03(\x0b\x32\x13.jbot.v1.RoomLabelsR\x05rooms\"Y\n\nPhoneMount\x12\x1b\n\tforward_m\x18\x01 \x01(\x02R\x08\x66orwardM\x12\x15\n\x06left_m\x18\x02 \x01(\x02R\x05leftM\x12\x17\n\x07yaw_rad\x18\x03 \x01(\x02R\x06yawRad\"\xaf\x01\n\rSurfaceUpdate\x12\x17\n\x07room_id\x18\x01 \x01(\tR\x06roomId\x12\x1d\n\nsession_id\x18\x02 \x01(\tR\tsessionId\x12\x1a\n\x08revision\x18\x03 \x01(\rR\x08revision\x12\x1a\n\x08snapshot\x18\x04 \x01(\x08R\x08snapshot\x12\x14\n\x05\x61\x64\x64\x65\x64\x18\x05 \x03(\x07R\x05\x61\x64\x64\x65\x64\x12\x18\n\x07removed\x18\x06 \x03(\x07R\x07removed\"[\n\x0fSurfaceInterest\x12%\n\x0eneeds_snapshot\x18\x01 \x01(\x08R\rneedsSnapshot\x12!\n\x0c\x61\x63tive_check\x18\x02 \x01(\x04R\x0b\x61\x63tiveCheck\"\xf6\x02\n\x0cRoutePreview\x12\x17\n\x07room_id\x18\x01 \x01(\tR\x06roomId\x12.\n\twaypoints\x18\x02 \x03(\x0b\x32\x10.jbot.v1.Vector3R\twaypoints\x12$\n\x04path\x18\x03 \x03(\x0b\x32\x10.jbot.v1.Vector3R\x04path\x12\x1f\n\x0b\x63learance_m\x18\x04 \x01(\x02R\nclearanceM\x12 \n\x0c\x62ody_width_m\x18\x05 \x01(\x02R\nbodyWidthM\x12)\n\x10\x62locked_segments\x18\x06 \x03(\rR\x0f\x62lockedSegments\x12)\n\x10unknown_segments\x18\x07 \x03(\rR\x0funknownSegments\x12\"\n\rbody_length_m\x18\x08 \x01(\x02R\x0b\x62odyLengthM\x12\x1f\n\x0b\x64\x65pth_check\x18\t \x01(\x04R\ndepthCheck\x12\x19\n\x08no_route\x18\n \x01(\x08R\x07noRoute*\xa4\x01\n\rTrackingState\x12\x1e\n\x1aTRACKING_STATE_UNSPECIFIED\x10\x00\x12\x19\n\x15TRACKING_STATE_NO_MAP\x10\x01\x12\x1f\n\x1bTRACKING_STATE_RELOCALIZING\x10\x02\x12\x1b\n\x17TRACKING_STATE_TRACKING\x10\x03\x12\x1a\n\x16TRACKING_STATE_LIMITED\x10\x04*\xa4\x01\n\x0bSurfaceKind\x12\x1c\n\x18SURFACE_KIND_UNSPECIFIED\x10\x00\x12\x15\n\x11SURFACE_KIND_WALL\x10\x01\x12\x15\n\x11SURFACE_KIND_DOOR\x10\x02\x12\x17\n\x13SURFACE_KIND_WINDOW\x10\x03\x12\x18\n\x14SURFACE_KIND_OPENING\x10\x04\x12\x16\n\x12SURFACE_KIND_FLOOR\x10\x05\x42]\n\x0b\x63om.jbot.v1B\x0cSpatialProtoP\x01\xa2\x02\x03JXX\xaa\x02\x07Jbot.V1\xba\x02\x02JB\xca\x02\x07Jbot\\V1\xe2\x02\x13Jbot\\V1\\GPBMetadata\xea\x02\x08Jbot::V1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -33,18 +33,34 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'jbot.v1.spatial_pb2', _glob
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'\n\013com.jbot.v1B\014SpatialProtoP\001\242\002\003JXX\252\002\007Jbot.V1\272\002\002JB\312\002\007Jbot\\V1\342\002\023Jbot\\V1\\GPBMetadata\352\002\010Jbot::V1'
-  _globals['_TRACKINGSTATE']._serialized_start=732
-  _globals['_TRACKINGSTATE']._serialized_end=896
-  _globals['_SURFACEKIND']._serialized_start=899
-  _globals['_SURFACEKIND']._serialized_end=1063
+  _globals['_TRACKINGSTATE']._serialized_start=1985
+  _globals['_TRACKINGSTATE']._serialized_end=2149
+  _globals['_SURFACEKIND']._serialized_start=2152
+  _globals['_SURFACEKIND']._serialized_end=2316
   _globals['_PHONEPOSE']._serialized_start=57
-  _globals['_PHONEPOSE']._serialized_end=202
-  _globals['_ROOMSURFACE']._serialized_start=205
-  _globals['_ROOMSURFACE']._serialized_end=333
-  _globals['_ROOMOBJECT']._serialized_start=335
-  _globals['_ROOMOBJECT']._serialized_end=448
-  _globals['_ROOMMAP']._serialized_start=451
-  _globals['_ROOMMAP']._serialized_end=638
-  _globals['_PHONEMOUNT']._serialized_start=640
-  _globals['_PHONEMOUNT']._serialized_end=729
+  _globals['_PHONEPOSE']._serialized_end=227
+  _globals['_ROOMSURFACE']._serialized_start=230
+  _globals['_ROOMSURFACE']._serialized_end=402
+  _globals['_ROOMOBJECT']._serialized_start=404
+  _globals['_ROOMOBJECT']._serialized_end=517
+  _globals['_ROOMMAP']._serialized_start=520
+  _globals['_ROOMMAP']._serialized_end=757
+  _globals['_ROOMSECTION']._serialized_start=759
+  _globals['_ROOMSECTION']._serialized_end=836
+  _globals['_ROOMLIBRARY']._serialized_start=838
+  _globals['_ROOMLIBRARY']._serialized_end=889
+  _globals['_MAPLABEL']._serialized_start=892
+  _globals['_MAPLABEL']._serialized_end=1032
+  _globals['_ROOMLABELS']._serialized_start=1035
+  _globals['_ROOMLABELS']._serialized_end=1182
+  _globals['_MAPANNOTATIONS']._serialized_start=1184
+  _globals['_MAPANNOTATIONS']._serialized_end=1243
+  _globals['_PHONEMOUNT']._serialized_start=1245
+  _globals['_PHONEMOUNT']._serialized_end=1334
+  _globals['_SURFACEUPDATE']._serialized_start=1337
+  _globals['_SURFACEUPDATE']._serialized_end=1512
+  _globals['_SURFACEINTEREST']._serialized_start=1514
+  _globals['_SURFACEINTEREST']._serialized_end=1605
+  _globals['_ROUTEPREVIEW']._serialized_start=1608
+  _globals['_ROUTEPREVIEW']._serialized_end=1982
 # @@protoc_insertion_point(module_scope)

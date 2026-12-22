@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jbot/v1/calibration.proto.
  */
 export const file_jbot_v1_calibration: GenFile = /*@__PURE__*/
-  fileDesc("ChlqYm90L3YxL2NhbGlicmF0aW9uLnByb3RvEgdqYm90LnYxIiwKEFN0YXJ0Q2FsaWJyYXRpb24SGAoQc3RhcnRfYXRfdW5peF9ucxgBIAEoBiITChFDYW5jZWxDYWxpYnJhdGlvbiJ6ChFDYWxpYnJhdGlvblN0YXR1cxIoCgVwaGFzZRgBIAEoDjIZLmpib3QudjEuQ2FsaWJyYXRpb25QaGFzZRIYChBzdGFydF9hdF91bml4X25zGAIgASgGEhAKCHByb2dyZXNzGAMgASgCEg8KB21lc3NhZ2UYBCABKAkq0AEKEENhbGlicmF0aW9uUGhhc2USIQodQ0FMSUJSQVRJT05fUEhBU0VfVU5TUEVDSUZJRUQQABIaChZDQUxJQlJBVElPTl9QSEFTRV9JRExFEAESHwobQ0FMSUJSQVRJT05fUEhBU0VfU0NIRURVTEVEEAISHQoZQ0FMSUJSQVRJT05fUEhBU0VfUlVOTklORxADEh8KG0NBTElCUkFUSU9OX1BIQVNFX1NVQ0NFRURFRBAEEhwKGENBTElCUkFUSU9OX1BIQVNFX0ZBSUxFRBAFQmEKC2NvbS5qYm90LnYxQhBDYWxpYnJhdGlvblByb3RvUAGiAgNKWFiqAgdKYm90LlYxugICSkLKAgdKYm90XFYx4gITSmJvdFxWMVxHUEJNZXRhZGF0YeoCCEpib3Q6OlYxYgZwcm90bzM");
+  fileDesc("ChlqYm90L3YxL2NhbGlicmF0aW9uLnByb3RvEgdqYm90LnYxIiwKEFN0YXJ0Q2FsaWJyYXRpb24SGAoQc3RhcnRfYXRfdW5peF9ucxgBIAEoBiITChFDYW5jZWxDYWxpYnJhdGlvbiJ6ChFDYWxpYnJhdGlvblN0YXR1cxIoCgVwaGFzZRgBIAEoDjIZLmpib3QudjEuQ2FsaWJyYXRpb25QaGFzZRIYChBzdGFydF9hdF91bml4X25zGAIgASgGEhAKCHByb2dyZXNzGAMgASgCEg8KB21lc3NhZ2UYBCABKAkiuwEKEERyaXZlT2JzZXJ2YXRpb24SDwoHd2luZG93cxgBIAEoDRISCgpsZWZ0X3JhdGlvGAIgASgCEhMKC3JpZ2h0X3JhdGlvGAMgASgCEg4KBnNwcmVhZBgEIAEoAhIbChNjYXB0dXJlZF9hdF91bml4X25zGAUgASgGEhEKCWxlZnRfdHJpbRgGIAEoAhISCgpyaWdodF90cmltGAcgASgCEhkKEWNoZWNrX2NhbGlicmF0aW9uGAggASgIKtABChBDYWxpYnJhdGlvblBoYXNlEiEKHUNBTElCUkFUSU9OX1BIQVNFX1VOU1BFQ0lGSUVEEAASGgoWQ0FMSUJSQVRJT05fUEhBU0VfSURMRRABEh8KG0NBTElCUkFUSU9OX1BIQVNFX1NDSEVEVUxFRBACEh0KGUNBTElCUkFUSU9OX1BIQVNFX1JVTk5JTkcQAxIfChtDQUxJQlJBVElPTl9QSEFTRV9TVUNDRUVERUQQBBIcChhDQUxJQlJBVElPTl9QSEFTRV9GQUlMRUQQBUJhCgtjb20uamJvdC52MUIQQ2FsaWJyYXRpb25Qcm90b1ABogIDSlhYqgIHSmJvdC5WMboCAkpCygIHSmJvdFxWMeICE0pib3RcVjFcR1BCTWV0YWRhdGHqAghKYm90OjpWMWIGcHJvdG8z");
 
 /**
  * Starts the drive self-calibration. The robot drives test motions and fits
@@ -80,6 +80,68 @@ export type CalibrationStatus = Message<"jbot.v1.CalibrationStatus"> & {
  */
 export const CalibrationStatusSchema: GenMessage<CalibrationStatus> = /*@__PURE__*/
   messageDesc(file_jbot_v1_calibration, 2);
+
+/**
+ * Recent effective wheel speeds relative to the current drive model during
+ * steady forward travel. Ratios include slip and pose error.
+ *
+ * @generated from message jbot.v1.DriveObservation
+ */
+export type DriveObservation = Message<"jbot.v1.DriveObservation"> & {
+  /**
+   * @generated from field: uint32 windows = 1;
+   */
+  windows: number;
+
+  /**
+   * @generated from field: float left_ratio = 2;
+   */
+  leftRatio: number;
+
+  /**
+   * @generated from field: float right_ratio = 3;
+   */
+  rightRatio: number;
+
+  /**
+   * Larger of the two median absolute deviations, in ratio units.
+   *
+   * @generated from field: float spread = 4;
+   */
+  spread: number;
+
+  /**
+   * @generated from field: fixed64 captured_at_unix_ns = 5;
+   */
+  capturedAtUnixNs: bigint;
+
+  /**
+   * Temporary fractional reductions above deadband for forward straight twists.
+   * Zero when inactive. Never persisted as fitted model gains.
+   *
+   * @generated from field: float left_trim = 6;
+   */
+  leftTrim: number;
+
+  /**
+   * @generated from field: float right_trim = 7;
+   */
+  rightTrim: number;
+
+  /**
+   * Inspect traction and mount. Never a request to start test motion.
+   *
+   * @generated from field: bool check_calibration = 8;
+   */
+  checkCalibration: boolean;
+};
+
+/**
+ * Describes the message jbot.v1.DriveObservation.
+ * Use `create(DriveObservationSchema)` to create a new message.
+ */
+export const DriveObservationSchema: GenMessage<DriveObservation> = /*@__PURE__*/
+  messageDesc(file_jbot_v1_calibration, 3);
 
 /**
  * @generated from enum jbot.v1.CalibrationPhase

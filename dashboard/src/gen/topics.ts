@@ -2,12 +2,12 @@
 
 import type { DescMessage } from "@bufbuild/protobuf";
 
-import { CalibrationStatusSchema, CancelCalibrationSchema, StartCalibrationSchema } from "./proto/jbot/v1/calibration_pb";
+import { CalibrationStatusSchema, CancelCalibrationSchema, DriveObservationSchema, StartCalibrationSchema } from "./proto/jbot/v1/calibration_pb";
 import { ControlStateSchema, SetControlModeSchema, SetEstopSchema } from "./proto/jbot/v1/control_pb";
 import { DriveCommandSchema, DriveParamsSchema, DriveStateSchema } from "./proto/jbot/v1/drive_pb";
 import { PresenceSchema } from "./proto/jbot/v1/hub_pb";
 import { CameraFrameSchema, DetectionsSchema, PerceptionConfigSchema } from "./proto/jbot/v1/perception_pb";
-import { PhoneMountSchema, PhonePoseSchema, RoomMapSchema } from "./proto/jbot/v1/spatial_pb";
+import { MapAnnotationsSchema, PhoneMountSchema, PhonePoseSchema, RoomLibrarySchema, RoomMapSchema, RoutePreviewSchema, SurfaceInterestSchema, SurfaceUpdateSchema } from "./proto/jbot/v1/spatial_pb";
 
 export type TopicKind = "state" | "stream" | "command";
 export type TopicOwner = "hub" | "robot" | "phone" | "dashboard" | "service" | "any";
@@ -32,6 +32,7 @@ function topic<Schema extends DescMessage>(
 
 export const topics = {
   calibrationCancel: topic("calibration/cancel", CancelCalibrationSchema, "command", "robot", false),
+  calibrationObservation: topic("calibration/observation", DriveObservationSchema, "state", "robot", false),
   calibrationStart: topic("calibration/start", StartCalibrationSchema, "command", "robot", false),
   calibrationStatus: topic("calibration/status", CalibrationStatusSchema, "state", "robot", false),
   cameraFrame: topic("camera/frame", CameraFrameSchema, "stream", "phone", false),
@@ -44,7 +45,13 @@ export const topics = {
   hubPresence: topic("hub/presence", PresenceSchema, "state", "hub", false),
   perceptionConfig: topic("perception/config", PerceptionConfigSchema, "state", "any", true),
   perceptionDetections: topic("perception/detections", DetectionsSchema, "stream", "any", false),
+  perceptionLocatedDetections: topic("perception/located_detections", DetectionsSchema, "stream", "phone", false),
+  spatialMapAnnotations: topic("spatial/map_annotations", MapAnnotationsSchema, "state", "dashboard", true),
   spatialPhoneMount: topic("spatial/phone_mount", PhoneMountSchema, "state", "any", true),
   spatialPhonePose: topic("spatial/phone_pose", PhonePoseSchema, "stream", "phone", false),
+  spatialRoomLibrary: topic("spatial/room_library", RoomLibrarySchema, "state", "phone", true),
   spatialRoomMap: topic("spatial/room_map", RoomMapSchema, "state", "phone", true),
+  spatialRoutePreview: topic("spatial/route_preview", RoutePreviewSchema, "state", "dashboard", false),
+  spatialSurfaceInterest: topic("spatial/surface_interest", SurfaceInterestSchema, "stream", "dashboard", false),
+  spatialSurfaceUpdate: topic("spatial/surface_update", SurfaceUpdateSchema, "stream", "phone", false),
 } as const;

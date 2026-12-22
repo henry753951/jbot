@@ -11,3 +11,7 @@ topics:
     message: jbot.v1.CalibrationStatus
     kind: state
     owner: robot
+  - name: calibration/observation
+    message: jbot.v1.DriveObservation
+    kind: state
+    owner: robot

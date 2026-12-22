@@ -315,6 +315,9 @@ public nonisolated struct JBSubscribe: Sendable {
 
   public var topics: [String] = []
 
+  /// Stop future stream deliveries. Applied before additions. Older hubs ignore this field.
+  public var removeStreams: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -789,7 +792,7 @@ nonisolated extension JBServe: SwiftProtobuf.Message, SwiftProtobuf._MessageImpl
 
 nonisolated extension JBSubscribe: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Subscribe"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}topics\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}topics\0\u{3}remove_streams\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -798,6 +801,7 @@ nonisolated extension JBSubscribe: SwiftProtobuf.Message, SwiftProtobuf._Message
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedStringField(value: &self.topics) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.removeStreams) }()
       default: break
       }
     }
@@ -807,11 +811,15 @@ nonisolated extension JBSubscribe: SwiftProtobuf.Message, SwiftProtobuf._Message
     if !self.topics.isEmpty {
       try visitor.visitRepeatedStringField(value: self.topics, fieldNumber: 1)
     }
+    if !self.removeStreams.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.removeStreams, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: JBSubscribe, rhs: JBSubscribe) -> Bool {
     if lhs.topics != rhs.topics {return false}
+    if lhs.removeStreams != rhs.removeStreams {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

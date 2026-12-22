@@ -8,3 +8,7 @@ topics:
     message: jbot.v1.Detections
     kind: stream
     owner: any
+  - name: perception/located_detections
+    message: jbot.v1.Detections
+    kind: stream
+    owner: phone

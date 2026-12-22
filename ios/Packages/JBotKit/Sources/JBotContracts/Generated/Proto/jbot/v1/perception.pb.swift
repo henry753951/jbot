@@ -275,6 +275,8 @@ public nonisolated struct JBDetections: Sendable {
   /// Model execution time, excluding transport.
   public var inferenceMs: Float = 0
 
+  public var roomID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -292,7 +294,7 @@ public nonisolated struct JBPerceptionConfig: Sendable {
 
   public var confidenceThreshold: Float = 0
 
-  /// Upper bound on frames submitted for inference per second.
+  /// Upper bound on frames sent for remote inference per second.
   public var maxFps: UInt32 = 0
 
   /// Longest image side, in pixels, of frames published on camera/frame.
@@ -300,6 +302,9 @@ public nonisolated struct JBPerceptionConfig: Sendable {
 
   /// JPEG/HEIC quality in (0, 1].
   public var frameQuality: Float = 0
+
+  /// Local Core ML target, independent of upload rate. Zero defaults to 20 fps.
+  public var onDeviceMaxFps: UInt32 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -588,7 +593,7 @@ nonisolated extension JBDetection: SwiftProtobuf.Message, SwiftProtobuf._Message
 
 nonisolated extension JBDetections: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Detections"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}frame_id\0\u{3}captured_at_unix_ns\0\u{1}detections\0\u{1}model\0\u{1}backend\0\u{3}inference_ms\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}frame_id\0\u{3}captured_at_unix_ns\0\u{1}detections\0\u{1}model\0\u{1}backend\0\u{3}inference_ms\0\u{3}room_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -602,6 +607,7 @@ nonisolated extension JBDetections: SwiftProtobuf.Message, SwiftProtobuf._Messag
       case 4: try { try decoder.decodeSingularStringField(value: &self.model) }()
       case 5: try { try decoder.decodeSingularEnumField(value: &self.backend) }()
       case 6: try { try decoder.decodeSingularFloatField(value: &self.inferenceMs) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.roomID) }()
       default: break
       }
     }
@@ -626,6 +632,9 @@ nonisolated extension JBDetections: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if self.inferenceMs.bitPattern != 0 {
       try visitor.visitSingularFloatField(value: self.inferenceMs, fieldNumber: 6)
     }
+    if !self.roomID.isEmpty {
+      try visitor.visitSingularStringField(value: self.roomID, fieldNumber: 7)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -636,6 +645,7 @@ nonisolated extension JBDetections: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if lhs.model != rhs.model {return false}
     if lhs.backend != rhs.backend {return false}
     if lhs.inferenceMs != rhs.inferenceMs {return false}
+    if lhs.roomID != rhs.roomID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -643,7 +653,7 @@ nonisolated extension JBDetections: SwiftProtobuf.Message, SwiftProtobuf._Messag
 
 nonisolated extension JBPerceptionConfig: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PerceptionConfig"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}backend\0\u{1}model\0\u{3}confidence_threshold\0\u{3}max_fps\0\u{3}frame_max_side\0\u{3}frame_quality\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}backend\0\u{1}model\0\u{3}confidence_threshold\0\u{3}max_fps\0\u{3}frame_max_side\0\u{3}frame_quality\0\u{3}on_device_max_fps\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -657,6 +667,7 @@ nonisolated extension JBPerceptionConfig: SwiftProtobuf.Message, SwiftProtobuf._
       case 4: try { try decoder.decodeSingularUInt32Field(value: &self.maxFps) }()
       case 5: try { try decoder.decodeSingularUInt32Field(value: &self.frameMaxSide) }()
       case 6: try { try decoder.decodeSingularFloatField(value: &self.frameQuality) }()
+      case 7: try { try decoder.decodeSingularUInt32Field(value: &self.onDeviceMaxFps) }()
       default: break
       }
     }
@@ -681,6 +692,9 @@ nonisolated extension JBPerceptionConfig: SwiftProtobuf.Message, SwiftProtobuf._
     if self.frameQuality.bitPattern != 0 {
       try visitor.visitSingularFloatField(value: self.frameQuality, fieldNumber: 6)
     }
+    if self.onDeviceMaxFps != 0 {
+      try visitor.visitSingularUInt32Field(value: self.onDeviceMaxFps, fieldNumber: 7)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -691,6 +705,7 @@ nonisolated extension JBPerceptionConfig: SwiftProtobuf.Message, SwiftProtobuf._
     if lhs.maxFps != rhs.maxFps {return false}
     if lhs.frameMaxSide != rhs.frameMaxSide {return false}
     if lhs.frameQuality != rhs.frameQuality {return false}
+    if lhs.onDeviceMaxFps != rhs.onDeviceMaxFps {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

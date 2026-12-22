@@ -74,6 +74,7 @@ message Detections {
   InferenceBackend backend = 5;
   // Model execution time, excluding transport.
   float inference_ms = 6;
+  string room_id = 7;
 }
 
 // Selects where detection runs and how the camera stream feeding it is shaped.
@@ -81,10 +82,12 @@ message PerceptionConfig {
   InferenceBackend backend = 1;
   string model = 2;
   float confidence_threshold = 3;
-  // Upper bound on frames submitted for inference per second.
+  // Upper bound on frames sent for remote inference per second.
   uint32 max_fps = 4;
   // Longest image side, in pixels, of frames published on camera/frame.
   uint32 frame_max_side = 5;
   // JPEG/HEIC quality in (0, 1].
   float frame_quality = 6;
+  // Local Core ML target, independent of upload rate. Zero defaults to 20 fps.
+  uint32 on_device_max_fps = 7;
 }

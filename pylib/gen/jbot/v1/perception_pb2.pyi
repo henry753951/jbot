@@ -89,33 +89,37 @@ class Detection(_message.Message):
     def __init__(self, box: _Optional[_Union[BoundingBox, _Mapping]] = ..., class_id: _Optional[int] = ..., label: _Optional[str] = ..., confidence: _Optional[float] = ..., track_id: _Optional[int] = ..., position: _Optional[_Union[_common_pb2.Vector3, _Mapping]] = ...) -> None: ...
 
 class Detections(_message.Message):
-    __slots__ = ("frame_id", "captured_at_unix_ns", "detections", "model", "backend", "inference_ms")
+    __slots__ = ("frame_id", "captured_at_unix_ns", "detections", "model", "backend", "inference_ms", "room_id")
     FRAME_ID_FIELD_NUMBER: _ClassVar[int]
     CAPTURED_AT_UNIX_NS_FIELD_NUMBER: _ClassVar[int]
     DETECTIONS_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
     BACKEND_FIELD_NUMBER: _ClassVar[int]
     INFERENCE_MS_FIELD_NUMBER: _ClassVar[int]
+    ROOM_ID_FIELD_NUMBER: _ClassVar[int]
     frame_id: int
     captured_at_unix_ns: int
     detections: _containers.RepeatedCompositeFieldContainer[Detection]
     model: str
     backend: InferenceBackend
     inference_ms: float
-    def __init__(self, frame_id: _Optional[int] = ..., captured_at_unix_ns: _Optional[int] = ..., detections: _Optional[_Iterable[_Union[Detection, _Mapping]]] = ..., model: _Optional[str] = ..., backend: _Optional[_Union[InferenceBackend, str]] = ..., inference_ms: _Optional[float] = ...) -> None: ...
+    room_id: str
+    def __init__(self, frame_id: _Optional[int] = ..., captured_at_unix_ns: _Optional[int] = ..., detections: _Optional[_Iterable[_Union[Detection, _Mapping]]] = ..., model: _Optional[str] = ..., backend: _Optional[_Union[InferenceBackend, str]] = ..., inference_ms: _Optional[float] = ..., room_id: _Optional[str] = ...) -> None: ...
 
 class PerceptionConfig(_message.Message):
-    __slots__ = ("backend", "model", "confidence_threshold", "max_fps", "frame_max_side", "frame_quality")
+    __slots__ = ("backend", "model", "confidence_threshold", "max_fps", "frame_max_side", "frame_quality", "on_device_max_fps")
     BACKEND_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
     CONFIDENCE_THRESHOLD_FIELD_NUMBER: _ClassVar[int]
     MAX_FPS_FIELD_NUMBER: _ClassVar[int]
     FRAME_MAX_SIDE_FIELD_NUMBER: _ClassVar[int]
     FRAME_QUALITY_FIELD_NUMBER: _ClassVar[int]
+    ON_DEVICE_MAX_FPS_FIELD_NUMBER: _ClassVar[int]
     backend: InferenceBackend
     model: str
     confidence_threshold: float
     max_fps: int
     frame_max_side: int
     frame_quality: float
-    def __init__(self, backend: _Optional[_Union[InferenceBackend, str]] = ..., model: _Optional[str] = ..., confidence_threshold: _Optional[float] = ..., max_fps: _Optional[int] = ..., frame_max_side: _Optional[int] = ..., frame_quality: _Optional[float] = ...) -> None: ...
+    on_device_max_fps: int
+    def __init__(self, backend: _Optional[_Union[InferenceBackend, str]] = ..., model: _Optional[str] = ..., confidence_threshold: _Optional[float] = ..., max_fps: _Optional[int] = ..., frame_max_side: _Optional[int] = ..., frame_quality: _Optional[float] = ..., on_device_max_fps: _Optional[int] = ...) -> None: ...

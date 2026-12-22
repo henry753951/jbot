@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jbot/v1/spatial.proto.
  */
 export const file_jbot_v1_spatial: GenFile = /*@__PURE__*/
-  fileDesc("ChVqYm90L3YxL3NwYXRpYWwucHJvdG8SB2pib3QudjEibwoJUGhvbmVQb3NlEhsKBHBvc2UYASABKAsyDS5qYm90LnYxLlBvc2USKAoIdHJhY2tpbmcYAiABKA4yFi5qYm90LnYxLlRyYWNraW5nU3RhdGUSGwoTY2FwdHVyZWRfYXRfdW5peF9ucxgDIAEoBiJuCgtSb29tU3VyZmFjZRIiCgRraW5kGAEgASgOMhQuamJvdC52MS5TdXJmYWNlS2luZBIbCgRwb3NlGAIgASgLMg0uamJvdC52MS5Qb3NlEh4KBHNpemUYAyABKAsyEC5qYm90LnYxLlZlY3RvcjMiWwoKUm9vbU9iamVjdBIQCghjYXRlZ29yeRgBIAEoCRIbCgRwb3NlGAIgASgLMg0uamJvdC52MS5Qb3NlEh4KBHNpemUYAyABKAsyEC5qYm90LnYxLlZlY3RvcjMijQEKB1Jvb21NYXASCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIaChJzY2FubmVkX2F0X3VuaXhfbnMYAyABKAYSJgoIc3VyZmFjZXMYBCADKAsyFC5qYm90LnYxLlJvb21TdXJmYWNlEiQKB29iamVjdHMYBSADKAsyEy5qYm90LnYxLlJvb21PYmplY3QiQAoKUGhvbmVNb3VudBIRCglmb3J3YXJkX20YASABKAISDgoGbGVmdF9tGAIgASgCEg8KB3lhd19yYWQYAyABKAIqpAEKDVRyYWNraW5nU3RhdGUSHgoaVFJBQ0tJTkdfU1RBVEVfVU5TUEVDSUZJRUQQABIZChVUUkFDS0lOR19TVEFURV9OT19NQVAQARIfChtUUkFDS0lOR19TVEFURV9SRUxPQ0FMSVpJTkcQAhIbChdUUkFDS0lOR19TVEFURV9UUkFDS0lORxADEhoKFlRSQUNLSU5HX1NUQVRFX0xJTUlURUQQBCqkAQoLU3VyZmFjZUtpbmQSHAoYU1VSRkFDRV9LSU5EX1VOU1BFQ0lGSUVEEAASFQoRU1VSRkFDRV9LSU5EX1dBTEwQARIVChFTVVJGQUNFX0tJTkRfRE9PUhACEhcKE1NVUkZBQ0VfS0lORF9XSU5ET1cQAxIYChRTVVJGQUNFX0tJTkRfT1BFTklORxAEEhYKElNVUkZBQ0VfS0lORF9GTE9PUhAFQl0KC2NvbS5qYm90LnYxQgxTcGF0aWFsUHJvdG9QAaICA0pYWKoCB0pib3QuVjG6AgJKQsoCB0pib3RcVjHiAhNKYm90XFYxXEdQQk1ldGFkYXRh6gIISmJvdDo6VjFiBnByb3RvMw", [file_jbot_v1_common]);
+  fileDesc("ChVqYm90L3YxL3NwYXRpYWwucHJvdG8SB2pib3QudjEigAEKCVBob25lUG9zZRIbCgRwb3NlGAEgASgLMg0uamJvdC52MS5Qb3NlEigKCHRyYWNraW5nGAIgASgOMhYuamJvdC52MS5UcmFja2luZ1N0YXRlEhsKE2NhcHR1cmVkX2F0X3VuaXhfbnMYAyABKAYSDwoHcm9vbV9pZBgEIAEoCSKRAQoLUm9vbVN1cmZhY2USIgoEa2luZBgBIAEoDjIULmpib3QudjEuU3VyZmFjZUtpbmQSGwoEcG9zZRgCIAEoCzINLmpib3QudjEuUG9zZRIeCgRzaXplGAMgASgLMhAuamJvdC52MS5WZWN0b3IzEiEKB3BvbHlnb24YBCADKAsyEC5qYm90LnYxLlZlY3RvcjMiWwoKUm9vbU9iamVjdBIQCghjYXRlZ29yeRgBIAEoCRIbCgRwb3NlGAIgASgLMg0uamJvdC52MS5Qb3NlEh4KBHNpemUYAyABKAsyEC5qYm90LnYxLlZlY3RvcjMitQEKB1Jvb21NYXASCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIaChJzY2FubmVkX2F0X3VuaXhfbnMYAyABKAYSJgoIc3VyZmFjZXMYBCADKAsyFC5qYm90LnYxLlJvb21TdXJmYWNlEiQKB29iamVjdHMYBSADKAsyEy5qYm90LnYxLlJvb21PYmplY3QSJgoIc2VjdGlvbnMYBiADKAsyFC5qYm90LnYxLlJvb21TZWN0aW9uIj4KC1Jvb21TZWN0aW9uEg0KBWxhYmVsGAEgASgJEiAKBmNlbnRlchgCIAEoCzIQLmpib3QudjEuVmVjdG9yMyItCgtSb29tTGlicmFyeRIeCgRtYXBzGAEgAygLMhAuamJvdC52MS5Sb29tTWFwImkKCE1hcExhYmVsEgsKA2tleRgBIAEoCRIMCgR0ZXh0GAIgASgJEiAKBmNlbnRlchgDIAEoCzIQLmpib3QudjEuVmVjdG9yMxIPCgd3aWR0aF9tGAQgASgCEg8KB2RlcHRoX20YBSABKAIiawoKUm9vbUxhYmVscxIPCgdyb29tX2lkGAEgASgJEhoKEnNjYW5uZWRfYXRfdW5peF9ucxgCIAEoBhIhCgZsYWJlbHMYAyADKAsyES5qYm90LnYxLk1hcExhYmVsEg0KBXRpdGxlGAQgASgJIjQKDk1hcEFubm90YXRpb25zEiIKBXJvb21zGAEgAygLMhMuamJvdC52MS5Sb29tTGFiZWxzIkAKClBob25lTW91bnQSEQoJZm9yd2FyZF9tGAEgASgCEg4KBmxlZnRfbRgCIAEoAhIPCgd5YXdfcmFkGAMgASgCIngKDVN1cmZhY2VVcGRhdGUSDwoHcm9vbV9pZBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJEhAKCHJldmlzaW9uGAMgASgNEhAKCHNuYXBzaG90GAQgASgIEg0KBWFkZGVkGAUgAygHEg8KB3JlbW92ZWQYBiADKAciPwoPU3VyZmFjZUludGVyZXN0EhYKDm5lZWRzX3NuYXBzaG90GAEgASgIEhQKDGFjdGl2ZV9jaGVjaxgCIAEoBCKBAgoMUm91dGVQcmV2aWV3Eg8KB3Jvb21faWQYASABKAkSIwoJd2F5cG9pbnRzGAIgAygLMhAuamJvdC52MS5WZWN0b3IzEh4KBHBhdGgYAyADKAsyEC5qYm90LnYxLlZlY3RvcjMSEwoLY2xlYXJhbmNlX20YBCABKAISFAoMYm9keV93aWR0aF9tGAUgASgCEhgKEGJsb2NrZWRfc2VnbWVudHMYBiADKA0SGAoQdW5rbm93bl9zZWdtZW50cxgHIAMoDRIVCg1ib2R5X2xlbmd0aF9tGAggASgCEhMKC2RlcHRoX2NoZWNrGAkgASgEEhAKCG5vX3JvdXRlGAogASgIKqQBCg1UcmFja2luZ1N0YXRlEh4KGlRSQUNLSU5HX1NUQVRFX1VOU1BFQ0lGSUVEEAASGQoVVFJBQ0tJTkdfU1RBVEVfTk9fTUFQEAESHwobVFJBQ0tJTkdfU1RBVEVfUkVMT0NBTElaSU5HEAISGwoXVFJBQ0tJTkdfU1RBVEVfVFJBQ0tJTkcQAxIaChZUUkFDS0lOR19TVEFURV9MSU1JVEVEEAQqpAEKC1N1cmZhY2VLaW5kEhwKGFNVUkZBQ0VfS0lORF9VTlNQRUNJRklFRBAAEhUKEVNVUkZBQ0VfS0lORF9XQUxMEAESFQoRU1VSRkFDRV9LSU5EX0RPT1IQAhIXChNTVVJGQUNFX0tJTkRfV0lORE9XEAMSGAoUU1VSRkFDRV9LSU5EX09QRU5JTkcQBBIWChJTVVJGQUNFX0tJTkRfRkxPT1IQBUJdCgtjb20uamJvdC52MUIMU3BhdGlhbFByb3RvUAGiAgNKWFiqAgdKYm90LlYxugICSkLKAgdKYm90XFYx4gITSmJvdFxWMVxHUEJNZXRhZGF0YeoCCEpib3Q6OlYxYgZwcm90bzM", [file_jbot_v1_common]);
 
 /**
  * Phone pose in the room map frame, sampled per camera frame.
@@ -36,6 +36,11 @@ export type PhonePose = Message<"jbot.v1.PhonePose"> & {
    * @generated from field: fixed64 captured_at_unix_ns = 3;
    */
   capturedAtUnixNs: bigint;
+
+  /**
+   * @generated from field: string room_id = 4;
+   */
+  roomId: string;
 };
 
 /**
@@ -66,6 +71,13 @@ export type RoomSurface = Message<"jbot.v1.RoomSurface"> & {
    * @generated from field: jbot.v1.Vector3 size = 3;
    */
   size?: Vector3 | undefined;
+
+  /**
+   * Optional floor outline in the room world frame, in metres.
+   *
+   * @generated from field: repeated jbot.v1.Vector3 polygon = 4;
+   */
+  polygon: Vector3[];
 };
 
 /**
@@ -137,6 +149,11 @@ export type RoomMap = Message<"jbot.v1.RoomMap"> & {
    * @generated from field: repeated jbot.v1.RoomObject objects = 5;
    */
   objects: RoomObject[];
+
+  /**
+   * @generated from field: repeated jbot.v1.RoomSection sections = 6;
+   */
+  sections: RoomSection[];
 };
 
 /**
@@ -145,6 +162,138 @@ export type RoomMap = Message<"jbot.v1.RoomMap"> & {
  */
 export const RoomMapSchema: GenMessage<RoomMap> = /*@__PURE__*/
   messageDesc(file_jbot_v1_spatial, 3);
+
+/**
+ * @generated from message jbot.v1.RoomSection
+ */
+export type RoomSection = Message<"jbot.v1.RoomSection"> & {
+  /**
+   * @generated from field: string label = 1;
+   */
+  label: string;
+
+  /**
+   * @generated from field: jbot.v1.Vector3 center = 2;
+   */
+  center?: Vector3 | undefined;
+};
+
+/**
+ * Describes the message jbot.v1.RoomSection.
+ * Use `create(RoomSectionSchema)` to create a new message.
+ */
+export const RoomSectionSchema: GenMessage<RoomSection> = /*@__PURE__*/
+  messageDesc(file_jbot_v1_spatial, 4);
+
+/**
+ * Layouts only. Never contains ARWorldMap, raw capture data or images.
+ *
+ * @generated from message jbot.v1.RoomLibrary
+ */
+export type RoomLibrary = Message<"jbot.v1.RoomLibrary"> & {
+  /**
+   * @generated from field: repeated jbot.v1.RoomMap maps = 1;
+   */
+  maps: RoomMap[];
+};
+
+/**
+ * Describes the message jbot.v1.RoomLibrary.
+ * Use `create(RoomLibrarySchema)` to create a new message.
+ */
+export const RoomLibrarySchema: GenMessage<RoomLibrary> = /*@__PURE__*/
+  messageDesc(file_jbot_v1_spatial, 5);
+
+/**
+ * Keys are scoped to an immutable scan: surface:N, object:N, section:N
+ * or zone:UUID. Only zones have a center and optional +X/+Z extents in metres.
+ *
+ * @generated from message jbot.v1.MapLabel
+ */
+export type MapLabel = Message<"jbot.v1.MapLabel"> & {
+  /**
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * @generated from field: string text = 2;
+   */
+  text: string;
+
+  /**
+   * @generated from field: jbot.v1.Vector3 center = 3;
+   */
+  center?: Vector3 | undefined;
+
+  /**
+   * @generated from field: float width_m = 4;
+   */
+  widthM: number;
+
+  /**
+   * @generated from field: float depth_m = 5;
+   */
+  depthM: number;
+};
+
+/**
+ * Describes the message jbot.v1.MapLabel.
+ * Use `create(MapLabelSchema)` to create a new message.
+ */
+export const MapLabelSchema: GenMessage<MapLabel> = /*@__PURE__*/
+  messageDesc(file_jbot_v1_spatial, 6);
+
+/**
+ * @generated from message jbot.v1.RoomLabels
+ */
+export type RoomLabels = Message<"jbot.v1.RoomLabels"> & {
+  /**
+   * @generated from field: string room_id = 1;
+   */
+  roomId: string;
+
+  /**
+   * @generated from field: fixed64 scanned_at_unix_ns = 2;
+   */
+  scannedAtUnixNs: bigint;
+
+  /**
+   * @generated from field: repeated jbot.v1.MapLabel labels = 3;
+   */
+  labels: MapLabel[];
+
+  /**
+   * @generated from field: string title = 4;
+   */
+  title: string;
+};
+
+/**
+ * Describes the message jbot.v1.RoomLabels.
+ * Use `create(RoomLabelsSchema)` to create a new message.
+ */
+export const RoomLabelsSchema: GenMessage<RoomLabels> = /*@__PURE__*/
+  messageDesc(file_jbot_v1_spatial, 7);
+
+/**
+ * Sparse user overrides, independent of the phone's original layout.
+ *
+ * @generated from message jbot.v1.MapAnnotations
+ */
+export type MapAnnotations = Message<"jbot.v1.MapAnnotations"> & {
+  /**
+   * @generated from field: repeated jbot.v1.RoomLabels rooms = 1;
+   */
+  rooms: RoomLabels[];
+};
+
+/**
+ * Describes the message jbot.v1.MapAnnotations.
+ * Use `create(MapAnnotationsSchema)` to create a new message.
+ */
+export const MapAnnotationsSchema: GenMessage<MapAnnotations> = /*@__PURE__*/
+  messageDesc(file_jbot_v1_spatial, 8);
 
 /**
  * Where the phone sits on the robot, in the robot frame: origin at the centre
@@ -176,7 +325,156 @@ export type PhoneMount = Message<"jbot.v1.PhoneMount"> & {
  * Use `create(PhoneMountSchema)` to create a new message.
  */
 export const PhoneMountSchema: GenMessage<PhoneMount> = /*@__PURE__*/
-  messageDesc(file_jbot_v1_spatial, 4);
+  messageDesc(file_jbot_v1_spatial, 9);
+
+/**
+ * Sparse observed surface samples, never a guarantee that unobserved space is clear.
+ * Each fixed32 packs x,y,z as 11,10,11 bits (least significant first), biased
+ * by 1024,512,1024 in 5 cm cells in room coordinates. Cell i spans [i,i+1).
+ * A snapshot replaces the session. Otherwise require the previous revision.
+ *
+ * @generated from message jbot.v1.SurfaceUpdate
+ */
+export type SurfaceUpdate = Message<"jbot.v1.SurfaceUpdate"> & {
+  /**
+   * @generated from field: string room_id = 1;
+   */
+  roomId: string;
+
+  /**
+   * @generated from field: string session_id = 2;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: uint32 revision = 3;
+   */
+  revision: number;
+
+  /**
+   * @generated from field: bool snapshot = 4;
+   */
+  snapshot: boolean;
+
+  /**
+   * @generated from field: repeated fixed32 added = 5;
+   */
+  added: number[];
+
+  /**
+   * @generated from field: repeated fixed32 removed = 6;
+   */
+  removed: number[];
+};
+
+/**
+ * Describes the message jbot.v1.SurfaceUpdate.
+ * Use `create(SurfaceUpdateSchema)` to create a new message.
+ */
+export const SurfaceUpdateSchema: GenMessage<SurfaceUpdate> = /*@__PURE__*/
+  messageDesc(file_jbot_v1_spatial, 10);
+
+/**
+ * A viewer renews its interest every 2 s. A phone pauses updates after 6 s
+ * without interest and sends a snapshot on request or when resuming.
+ *
+ * @generated from message jbot.v1.SurfaceInterest
+ */
+export type SurfaceInterest = Message<"jbot.v1.SurfaceInterest"> & {
+  /**
+   * @generated from field: bool needs_snapshot = 1;
+   */
+  needsSnapshot: boolean;
+
+  /**
+   * Renew only the preview actually checked against a fresh surface.
+   *
+   * @generated from field: uint64 active_check = 2;
+   */
+  activeCheck: bigint;
+};
+
+/**
+ * Describes the message jbot.v1.SurfaceInterest.
+ * Use `create(SurfaceInterestSchema)` to create a new message.
+ */
+export const SurfaceInterestSchema: GenMessage<SurfaceInterest> = /*@__PURE__*/
+  messageDesc(file_jbot_v1_spatial, 11);
+
+/**
+ * Preview only. Waypoints and the sampled path use the saved room frame in
+ * metres. An empty path clears the overlay. Never a drive command.
+ *
+ * @generated from message jbot.v1.RoutePreview
+ */
+export type RoutePreview = Message<"jbot.v1.RoutePreview"> & {
+  /**
+   * @generated from field: string room_id = 1;
+   */
+  roomId: string;
+
+  /**
+   * @generated from field: repeated jbot.v1.Vector3 waypoints = 2;
+   */
+  waypoints: Vector3[];
+
+  /**
+   * @generated from field: repeated jbot.v1.Vector3 path = 3;
+   */
+  path: Vector3[];
+
+  /**
+   * @generated from field: float clearance_m = 4;
+   */
+  clearanceM: number;
+
+  /**
+   * Physical footprint width, excluding clearance. Zero for older previews.
+   *
+   * @generated from field: float body_width_m = 5;
+   */
+  bodyWidthM: number;
+
+  /**
+   * Current depth assessment. Indices refer to the segment from path[i] to path[i + 1].
+   *
+   * @generated from field: repeated uint32 blocked_segments = 6;
+   */
+  blockedSegments: number[];
+
+  /**
+   * @generated from field: repeated uint32 unknown_segments = 7;
+   */
+  unknownSegments: number[];
+
+  /**
+   * Symmetric length about the pivot. clearance_m includes the corner radius and margin.
+   *
+   * @generated from field: float body_length_m = 8;
+   */
+  bodyLengthM: number;
+
+  /**
+   * Nonzero when checked against live depth, renewed via SurfaceInterest.
+   *
+   * @generated from field: uint64 depth_check = 9;
+   */
+  depthCheck: bigint;
+
+  /**
+   * Keep the requested waypoints but withdraw the path until a detour exists.
+   *
+   * @generated from field: bool no_route = 10;
+   */
+  noRoute: boolean;
+};
+
+/**
+ * Describes the message jbot.v1.RoutePreview.
+ * Use `create(RoutePreviewSchema)` to create a new message.
+ */
+export const RoutePreviewSchema: GenMessage<RoutePreview> = /*@__PURE__*/
+  messageDesc(file_jbot_v1_spatial, 12);
 
 /**
  * @generated from enum jbot.v1.TrackingState

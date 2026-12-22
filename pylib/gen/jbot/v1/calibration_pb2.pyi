@@ -41,3 +41,23 @@ class CalibrationStatus(_message.Message):
     progress: float
     message: str
     def __init__(self, phase: _Optional[_Union[CalibrationPhase, str]] = ..., start_at_unix_ns: _Optional[int] = ..., progress: _Optional[float] = ..., message: _Optional[str] = ...) -> None: ...
+
+class DriveObservation(_message.Message):
+    __slots__ = ("windows", "left_ratio", "right_ratio", "spread", "captured_at_unix_ns", "left_trim", "right_trim", "check_calibration")
+    WINDOWS_FIELD_NUMBER: _ClassVar[int]
+    LEFT_RATIO_FIELD_NUMBER: _ClassVar[int]
+    RIGHT_RATIO_FIELD_NUMBER: _ClassVar[int]
+    SPREAD_FIELD_NUMBER: _ClassVar[int]
+    CAPTURED_AT_UNIX_NS_FIELD_NUMBER: _ClassVar[int]
+    LEFT_TRIM_FIELD_NUMBER: _ClassVar[int]
+    RIGHT_TRIM_FIELD_NUMBER: _ClassVar[int]
+    CHECK_CALIBRATION_FIELD_NUMBER: _ClassVar[int]
+    windows: int
+    left_ratio: float
+    right_ratio: float
+    spread: float
+    captured_at_unix_ns: int
+    left_trim: float
+    right_trim: float
+    check_calibration: bool
+    def __init__(self, windows: _Optional[int] = ..., left_ratio: _Optional[float] = ..., right_ratio: _Optional[float] = ..., spread: _Optional[float] = ..., captured_at_unix_ns: _Optional[int] = ..., left_trim: _Optional[float] = ..., right_trim: _Optional[float] = ..., check_calibration: _Optional[bool] = ...) -> None: ...

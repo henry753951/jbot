@@ -90,10 +90,12 @@ class Serve(_message.Message):
     def __init__(self, topics: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class Subscribe(_message.Message):
-    __slots__ = ("topics",)
+    __slots__ = ("topics", "remove_streams")
     TOPICS_FIELD_NUMBER: _ClassVar[int]
+    REMOVE_STREAMS_FIELD_NUMBER: _ClassVar[int]
     topics: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, topics: _Optional[_Iterable[str]] = ...) -> None: ...
+    remove_streams: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, topics: _Optional[_Iterable[str]] = ..., remove_streams: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class Publish(_message.Message):
     __slots__ = ("topic", "seq", "sent_at_unix_ns", "payload", "sender")

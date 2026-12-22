@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x13jbot/v1/drive.proto\x12\x07jbot.v1\"u\n\x0c\x44riveCommand\x12&\n\x05twist\x18\x01 \x01(\x0b\x32\x0e.jbot.v1.TwistH\x00R\x05twist\x12\x33\n\nwheel_duty\x18\x02 \x01(\x0b\x32\x12.jbot.v1.WheelDutyH\x00R\twheelDutyB\x08\n\x06target\"G\n\x05Twist\x12\x1d\n\nlinear_mps\x18\x01 \x01(\x02R\tlinearMps\x12\x1f\n\x0b\x61ngular_rps\x18\x02 \x01(\x02R\nangularRps\"5\n\tWheelDuty\x12\x12\n\x04left\x18\x01 \x01(\x02R\x04left\x12\x14\n\x05right\x18\x02 \x01(\x02R\x05right\"\x9e\x02\n\x0b\x44riveParams\x12)\n\x11left_mps_per_duty\x18\x01 \x01(\x02R\x0eleftMpsPerDuty\x12+\n\x12right_mps_per_duty\x18\x02 \x01(\x02R\x0frightMpsPerDuty\x12#\n\rleft_deadband\x18\x03 \x01(\x02R\x0cleftDeadband\x12%\n\x0eright_deadband\x18\x04 \x01(\x02R\rrightDeadband\x12\"\n\rtrack_width_m\x18\x05 \x01(\x02R\x0btrackWidthM\x12\x19\n\x08max_duty\x18\x06 \x01(\x02R\x07maxDuty\x12,\n\x12\x63ommand_timeout_ms\x18\x07 \x01(\rR\x10\x63ommandTimeoutMs\"W\n\nDriveState\x12,\n\x07\x61pplied\x18\x01 \x01(\x0b\x32\x12.jbot.v1.WheelDutyR\x07\x61pplied\x12\x1b\n\ttimed_out\x18\x02 \x01(\x08R\x08timedOutB[\n\x0b\x63om.jbot.v1B\nDriveProtoP\x01\xa2\x02\x03JXX\xaa\x02\x07Jbot.V1\xba\x02\x02JB\xca\x02\x07Jbot\\V1\xe2\x02\x13Jbot\\V1\\GPBMetadata\xea\x02\x08Jbot::V1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x13jbot/v1/drive.proto\x12\x07jbot.v1\"u\n\x0c\x44riveCommand\x12&\n\x05twist\x18\x01 \x01(\x0b\x32\x0e.jbot.v1.TwistH\x00R\x05twist\x12\x33\n\nwheel_duty\x18\x02 \x01(\x0b\x32\x12.jbot.v1.WheelDutyH\x00R\twheelDutyB\x08\n\x06target\"G\n\x05Twist\x12\x1d\n\nlinear_mps\x18\x01 \x01(\x02R\tlinearMps\x12\x1f\n\x0b\x61ngular_rps\x18\x02 \x01(\x02R\nangularRps\"5\n\tWheelDuty\x12\x12\n\x04left\x18\x01 \x01(\x02R\x04left\x12\x14\n\x05right\x18\x02 \x01(\x02R\x05right\"\xc3\x02\n\x0b\x44riveParams\x12)\n\x11left_mps_per_duty\x18\x01 \x01(\x02R\x0eleftMpsPerDuty\x12+\n\x12right_mps_per_duty\x18\x02 \x01(\x02R\x0frightMpsPerDuty\x12#\n\rleft_deadband\x18\x03 \x01(\x02R\x0cleftDeadband\x12%\n\x0eright_deadband\x18\x04 \x01(\x02R\rrightDeadband\x12\"\n\rtrack_width_m\x18\x05 \x01(\x02R\x0btrackWidthM\x12\x19\n\x08max_duty\x18\x06 \x01(\x02R\x07maxDuty\x12,\n\x12\x63ommand_timeout_ms\x18\x07 \x01(\rR\x10\x63ommandTimeoutMs\x12#\n\radaptive_trim\x18\x08 \x01(\x08R\x0c\x61\x64\x61ptiveTrim\"W\n\nDriveState\x12,\n\x07\x61pplied\x18\x01 \x01(\x0b\x32\x12.jbot.v1.WheelDutyR\x07\x61pplied\x12\x1b\n\ttimed_out\x18\x02 \x01(\x08R\x08timedOutB[\n\x0b\x63om.jbot.v1B\nDriveProtoP\x01\xa2\x02\x03JXX\xaa\x02\x07Jbot.V1\xba\x02\x02JB\xca\x02\x07Jbot\\V1\xe2\x02\x13Jbot\\V1\\GPBMetadata\xea\x02\x08Jbot::V1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -39,7 +39,7 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_WHEELDUTY']._serialized_start=224
   _globals['_WHEELDUTY']._serialized_end=277
   _globals['_DRIVEPARAMS']._serialized_start=280
-  _globals['_DRIVEPARAMS']._serialized_end=566
-  _globals['_DRIVESTATE']._serialized_start=568
-  _globals['_DRIVESTATE']._serialized_end=655
+  _globals['_DRIVEPARAMS']._serialized_end=603
+  _globals['_DRIVESTATE']._serialized_start=605
+  _globals['_DRIVESTATE']._serialized_end=692
 # @@protoc_insertion_point(module_scope)

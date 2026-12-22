@@ -142,6 +142,8 @@ public nonisolated struct JBPhonePose: Sendable {
   /// Capture time of the camera frame, hub time base.
   public var capturedAtUnixNs: UInt64 = 0
 
+  public var roomID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -175,6 +177,9 @@ public nonisolated struct JBRoomSurface: Sendable {
   public var hasSize: Bool {self._size != nil}
   /// Clears the value of `size`. Subsequent reads from it will return its default value.
   public mutating func clearSize() {self._size = nil}
+
+  /// Optional floor outline in the room world frame, in metres.
+  public var polygon: [JBVector3] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -236,6 +241,106 @@ public nonisolated struct JBRoomMap: Sendable {
 
   public var objects: [JBRoomObject] = []
 
+  public var sections: [JBRoomSection] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct JBRoomSection: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var label: String = String()
+
+  public var center: JBVector3 {
+    get {_center ?? JBVector3()}
+    set {_center = newValue}
+  }
+  /// Returns true if `center` has been explicitly set.
+  public var hasCenter: Bool {self._center != nil}
+  /// Clears the value of `center`. Subsequent reads from it will return its default value.
+  public mutating func clearCenter() {self._center = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _center: JBVector3? = nil
+}
+
+/// Layouts only. Never contains ARWorldMap, raw capture data or images.
+public nonisolated struct JBRoomLibrary: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var maps: [JBRoomMap] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// Keys are scoped to an immutable scan: surface:N, object:N, section:N
+/// or zone:UUID. Only zones have a center and optional +X/+Z extents in metres.
+public nonisolated struct JBMapLabel: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var key: String = String()
+
+  public var text: String = String()
+
+  public var center: JBVector3 {
+    get {_center ?? JBVector3()}
+    set {_center = newValue}
+  }
+  /// Returns true if `center` has been explicitly set.
+  public var hasCenter: Bool {self._center != nil}
+  /// Clears the value of `center`. Subsequent reads from it will return its default value.
+  public mutating func clearCenter() {self._center = nil}
+
+  public var widthM: Float = 0
+
+  public var depthM: Float = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _center: JBVector3? = nil
+}
+
+public nonisolated struct JBRoomLabels: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var roomID: String = String()
+
+  public var scannedAtUnixNs: UInt64 = 0
+
+  public var labels: [JBMapLabel] = []
+
+  public var title: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// Sparse user overrides, independent of the phone's original layout.
+public nonisolated struct JBMapAnnotations: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var rooms: [JBRoomLabels] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -260,6 +365,86 @@ public nonisolated struct JBPhoneMount: Sendable {
   public init() {}
 }
 
+/// Sparse observed surface samples, never a guarantee that unobserved space is clear.
+/// Each fixed32 packs x,y,z as 11,10,11 bits (least significant first), biased
+/// by 1024,512,1024 in 5 cm cells in room coordinates. Cell i spans [i,i+1).
+/// A snapshot replaces the session. Otherwise require the previous revision.
+public nonisolated struct JBSurfaceUpdate: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var roomID: String = String()
+
+  public var sessionID: String = String()
+
+  public var revision: UInt32 = 0
+
+  public var snapshot: Bool = false
+
+  public var added: [UInt32] = []
+
+  public var removed: [UInt32] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// A viewer renews its interest every 2 s. A phone pauses updates after 6 s
+/// without interest and sends a snapshot on request or when resuming.
+public nonisolated struct JBSurfaceInterest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var needsSnapshot: Bool = false
+
+  /// Renew only the preview actually checked against a fresh surface.
+  public var activeCheck: UInt64 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// Preview only. Waypoints and the sampled path use the saved room frame in
+/// metres. An empty path clears the overlay. Never a drive command.
+public nonisolated struct JBRoutePreview: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var roomID: String = String()
+
+  public var waypoints: [JBVector3] = []
+
+  public var path: [JBVector3] = []
+
+  public var clearanceM: Float = 0
+
+  /// Physical footprint width, excluding clearance. Zero for older previews.
+  public var bodyWidthM: Float = 0
+
+  /// Current depth assessment. Indices refer to the segment from path[i] to path[i + 1].
+  public var blockedSegments: [UInt32] = []
+
+  public var unknownSegments: [UInt32] = []
+
+  /// Symmetric length about the pivot. clearance_m includes the corner radius and margin.
+  public var bodyLengthM: Float = 0
+
+  /// Nonzero when checked against live depth, renewed via SurfaceInterest.
+  public var depthCheck: UInt64 = 0
+
+  /// Keep the requested waypoints but withdraw the path until a detour exists.
+  public var noRoute: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate nonisolated let _protobuf_package = "jbot.v1"
@@ -274,7 +459,7 @@ nonisolated extension JBSurfaceKind: SwiftProtobuf._ProtoNameProviding {
 
 nonisolated extension JBPhonePose: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PhonePose"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}pose\0\u{1}tracking\0\u{3}captured_at_unix_ns\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}pose\0\u{1}tracking\0\u{3}captured_at_unix_ns\0\u{3}room_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -285,6 +470,7 @@ nonisolated extension JBPhonePose: SwiftProtobuf.Message, SwiftProtobuf._Message
       case 1: try { try decoder.decodeSingularMessageField(value: &self._pose) }()
       case 2: try { try decoder.decodeSingularEnumField(value: &self.tracking) }()
       case 3: try { try decoder.decodeSingularFixed64Field(value: &self.capturedAtUnixNs) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.roomID) }()
       default: break
       }
     }
@@ -304,6 +490,9 @@ nonisolated extension JBPhonePose: SwiftProtobuf.Message, SwiftProtobuf._Message
     if self.capturedAtUnixNs != 0 {
       try visitor.visitSingularFixed64Field(value: self.capturedAtUnixNs, fieldNumber: 3)
     }
+    if !self.roomID.isEmpty {
+      try visitor.visitSingularStringField(value: self.roomID, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -311,6 +500,7 @@ nonisolated extension JBPhonePose: SwiftProtobuf.Message, SwiftProtobuf._Message
     if lhs._pose != rhs._pose {return false}
     if lhs.tracking != rhs.tracking {return false}
     if lhs.capturedAtUnixNs != rhs.capturedAtUnixNs {return false}
+    if lhs.roomID != rhs.roomID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -318,7 +508,7 @@ nonisolated extension JBPhonePose: SwiftProtobuf.Message, SwiftProtobuf._Message
 
 nonisolated extension JBRoomSurface: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RoomSurface"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}kind\0\u{1}pose\0\u{1}size\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}kind\0\u{1}pose\0\u{1}size\0\u{1}polygon\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -329,6 +519,7 @@ nonisolated extension JBRoomSurface: SwiftProtobuf.Message, SwiftProtobuf._Messa
       case 1: try { try decoder.decodeSingularEnumField(value: &self.kind) }()
       case 2: try { try decoder.decodeSingularMessageField(value: &self._pose) }()
       case 3: try { try decoder.decodeSingularMessageField(value: &self._size) }()
+      case 4: try { try decoder.decodeRepeatedMessageField(value: &self.polygon) }()
       default: break
       }
     }
@@ -348,6 +539,9 @@ nonisolated extension JBRoomSurface: SwiftProtobuf.Message, SwiftProtobuf._Messa
     try { if let v = self._size {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
     } }()
+    if !self.polygon.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.polygon, fieldNumber: 4)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -355,6 +549,7 @@ nonisolated extension JBRoomSurface: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if lhs.kind != rhs.kind {return false}
     if lhs._pose != rhs._pose {return false}
     if lhs._size != rhs._size {return false}
+    if lhs.polygon != rhs.polygon {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -406,7 +601,7 @@ nonisolated extension JBRoomObject: SwiftProtobuf.Message, SwiftProtobuf._Messag
 
 nonisolated extension JBRoomMap: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RoomMap"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}scanned_at_unix_ns\0\u{1}surfaces\0\u{1}objects\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}name\0\u{3}scanned_at_unix_ns\0\u{1}surfaces\0\u{1}objects\0\u{1}sections\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -419,6 +614,7 @@ nonisolated extension JBRoomMap: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
       case 3: try { try decoder.decodeSingularFixed64Field(value: &self.scannedAtUnixNs) }()
       case 4: try { try decoder.decodeRepeatedMessageField(value: &self.surfaces) }()
       case 5: try { try decoder.decodeRepeatedMessageField(value: &self.objects) }()
+      case 6: try { try decoder.decodeRepeatedMessageField(value: &self.sections) }()
       default: break
       }
     }
@@ -440,6 +636,9 @@ nonisolated extension JBRoomMap: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if !self.objects.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.objects, fieldNumber: 5)
     }
+    if !self.sections.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.sections, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -449,6 +648,205 @@ nonisolated extension JBRoomMap: SwiftProtobuf.Message, SwiftProtobuf._MessageIm
     if lhs.scannedAtUnixNs != rhs.scannedAtUnixNs {return false}
     if lhs.surfaces != rhs.surfaces {return false}
     if lhs.objects != rhs.objects {return false}
+    if lhs.sections != rhs.sections {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension JBRoomSection: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RoomSection"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}label\0\u{1}center\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.label) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._center) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.label.isEmpty {
+      try visitor.visitSingularStringField(value: self.label, fieldNumber: 1)
+    }
+    try { if let v = self._center {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: JBRoomSection, rhs: JBRoomSection) -> Bool {
+    if lhs.label != rhs.label {return false}
+    if lhs._center != rhs._center {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension JBRoomLibrary: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RoomLibrary"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}maps\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.maps) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.maps.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.maps, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: JBRoomLibrary, rhs: JBRoomLibrary) -> Bool {
+    if lhs.maps != rhs.maps {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension JBMapLabel: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MapLabel"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}key\0\u{1}text\0\u{1}center\0\u{3}width_m\0\u{3}depth_m\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.key) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.text) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._center) }()
+      case 4: try { try decoder.decodeSingularFloatField(value: &self.widthM) }()
+      case 5: try { try decoder.decodeSingularFloatField(value: &self.depthM) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.key.isEmpty {
+      try visitor.visitSingularStringField(value: self.key, fieldNumber: 1)
+    }
+    if !self.text.isEmpty {
+      try visitor.visitSingularStringField(value: self.text, fieldNumber: 2)
+    }
+    try { if let v = self._center {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
+    if self.widthM.bitPattern != 0 {
+      try visitor.visitSingularFloatField(value: self.widthM, fieldNumber: 4)
+    }
+    if self.depthM.bitPattern != 0 {
+      try visitor.visitSingularFloatField(value: self.depthM, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: JBMapLabel, rhs: JBMapLabel) -> Bool {
+    if lhs.key != rhs.key {return false}
+    if lhs.text != rhs.text {return false}
+    if lhs._center != rhs._center {return false}
+    if lhs.widthM != rhs.widthM {return false}
+    if lhs.depthM != rhs.depthM {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension JBRoomLabels: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RoomLabels"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}room_id\0\u{3}scanned_at_unix_ns\0\u{1}labels\0\u{1}title\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.roomID) }()
+      case 2: try { try decoder.decodeSingularFixed64Field(value: &self.scannedAtUnixNs) }()
+      case 3: try { try decoder.decodeRepeatedMessageField(value: &self.labels) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.title) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.roomID.isEmpty {
+      try visitor.visitSingularStringField(value: self.roomID, fieldNumber: 1)
+    }
+    if self.scannedAtUnixNs != 0 {
+      try visitor.visitSingularFixed64Field(value: self.scannedAtUnixNs, fieldNumber: 2)
+    }
+    if !self.labels.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.labels, fieldNumber: 3)
+    }
+    if !self.title.isEmpty {
+      try visitor.visitSingularStringField(value: self.title, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: JBRoomLabels, rhs: JBRoomLabels) -> Bool {
+    if lhs.roomID != rhs.roomID {return false}
+    if lhs.scannedAtUnixNs != rhs.scannedAtUnixNs {return false}
+    if lhs.labels != rhs.labels {return false}
+    if lhs.title != rhs.title {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension JBMapAnnotations: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MapAnnotations"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}rooms\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.rooms) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.rooms.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.rooms, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: JBMapAnnotations, rhs: JBMapAnnotations) -> Bool {
+    if lhs.rooms != rhs.rooms {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -489,6 +887,171 @@ nonisolated extension JBPhoneMount: SwiftProtobuf.Message, SwiftProtobuf._Messag
     if lhs.forwardM != rhs.forwardM {return false}
     if lhs.leftM != rhs.leftM {return false}
     if lhs.yawRad != rhs.yawRad {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension JBSurfaceUpdate: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SurfaceUpdate"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}room_id\0\u{3}session_id\0\u{1}revision\0\u{1}snapshot\0\u{1}added\0\u{1}removed\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.roomID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 3: try { try decoder.decodeSingularUInt32Field(value: &self.revision) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.snapshot) }()
+      case 5: try { try decoder.decodeRepeatedFixed32Field(value: &self.added) }()
+      case 6: try { try decoder.decodeRepeatedFixed32Field(value: &self.removed) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.roomID.isEmpty {
+      try visitor.visitSingularStringField(value: self.roomID, fieldNumber: 1)
+    }
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 2)
+    }
+    if self.revision != 0 {
+      try visitor.visitSingularUInt32Field(value: self.revision, fieldNumber: 3)
+    }
+    if self.snapshot != false {
+      try visitor.visitSingularBoolField(value: self.snapshot, fieldNumber: 4)
+    }
+    if !self.added.isEmpty {
+      try visitor.visitPackedFixed32Field(value: self.added, fieldNumber: 5)
+    }
+    if !self.removed.isEmpty {
+      try visitor.visitPackedFixed32Field(value: self.removed, fieldNumber: 6)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: JBSurfaceUpdate, rhs: JBSurfaceUpdate) -> Bool {
+    if lhs.roomID != rhs.roomID {return false}
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.revision != rhs.revision {return false}
+    if lhs.snapshot != rhs.snapshot {return false}
+    if lhs.added != rhs.added {return false}
+    if lhs.removed != rhs.removed {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension JBSurfaceInterest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SurfaceInterest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}needs_snapshot\0\u{3}active_check\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.needsSnapshot) }()
+      case 2: try { try decoder.decodeSingularUInt64Field(value: &self.activeCheck) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.needsSnapshot != false {
+      try visitor.visitSingularBoolField(value: self.needsSnapshot, fieldNumber: 1)
+    }
+    if self.activeCheck != 0 {
+      try visitor.visitSingularUInt64Field(value: self.activeCheck, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: JBSurfaceInterest, rhs: JBSurfaceInterest) -> Bool {
+    if lhs.needsSnapshot != rhs.needsSnapshot {return false}
+    if lhs.activeCheck != rhs.activeCheck {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension JBRoutePreview: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".RoutePreview"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}room_id\0\u{1}waypoints\0\u{1}path\0\u{3}clearance_m\0\u{3}body_width_m\0\u{3}blocked_segments\0\u{3}unknown_segments\0\u{3}body_length_m\0\u{3}depth_check\0\u{3}no_route\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.roomID) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.waypoints) }()
+      case 3: try { try decoder.decodeRepeatedMessageField(value: &self.path) }()
+      case 4: try { try decoder.decodeSingularFloatField(value: &self.clearanceM) }()
+      case 5: try { try decoder.decodeSingularFloatField(value: &self.bodyWidthM) }()
+      case 6: try { try decoder.decodeRepeatedUInt32Field(value: &self.blockedSegments) }()
+      case 7: try { try decoder.decodeRepeatedUInt32Field(value: &self.unknownSegments) }()
+      case 8: try { try decoder.decodeSingularFloatField(value: &self.bodyLengthM) }()
+      case 9: try { try decoder.decodeSingularUInt64Field(value: &self.depthCheck) }()
+      case 10: try { try decoder.decodeSingularBoolField(value: &self.noRoute) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.roomID.isEmpty {
+      try visitor.visitSingularStringField(value: self.roomID, fieldNumber: 1)
+    }
+    if !self.waypoints.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.waypoints, fieldNumber: 2)
+    }
+    if !self.path.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.path, fieldNumber: 3)
+    }
+    if self.clearanceM.bitPattern != 0 {
+      try visitor.visitSingularFloatField(value: self.clearanceM, fieldNumber: 4)
+    }
+    if self.bodyWidthM.bitPattern != 0 {
+      try visitor.visitSingularFloatField(value: self.bodyWidthM, fieldNumber: 5)
+    }
+    if !self.blockedSegments.isEmpty {
+      try visitor.visitPackedUInt32Field(value: self.blockedSegments, fieldNumber: 6)
+    }
+    if !self.unknownSegments.isEmpty {
+      try visitor.visitPackedUInt32Field(value: self.unknownSegments, fieldNumber: 7)
+    }
+    if self.bodyLengthM.bitPattern != 0 {
+      try visitor.visitSingularFloatField(value: self.bodyLengthM, fieldNumber: 8)
+    }
+    if self.depthCheck != 0 {
+      try visitor.visitSingularUInt64Field(value: self.depthCheck, fieldNumber: 9)
+    }
+    if self.noRoute != false {
+      try visitor.visitSingularBoolField(value: self.noRoute, fieldNumber: 10)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: JBRoutePreview, rhs: JBRoutePreview) -> Bool {
+    if lhs.roomID != rhs.roomID {return false}
+    if lhs.waypoints != rhs.waypoints {return false}
+    if lhs.path != rhs.path {return false}
+    if lhs.clearanceM != rhs.clearanceM {return false}
+    if lhs.bodyWidthM != rhs.bodyWidthM {return false}
+    if lhs.blockedSegments != rhs.blockedSegments {return false}
+    if lhs.unknownSegments != rhs.unknownSegments {return false}
+    if lhs.bodyLengthM != rhs.bodyLengthM {return false}
+    if lhs.depthCheck != rhs.depthCheck {return false}
+    if lhs.noRoute != rhs.noRoute {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

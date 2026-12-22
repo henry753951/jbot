@@ -91,6 +91,8 @@ message Serve {
 // Topic names to receive. Retained `state` topics are replayed immediately.
 message Subscribe {
   repeated string topics = 1;
+  // Stop future stream deliveries. Applied before additions. Older hubs ignore this field.
+  repeated string remove_streams = 2;
 }
 
 message Publish {

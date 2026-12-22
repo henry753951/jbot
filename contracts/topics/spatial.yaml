@@ -13,3 +13,25 @@ topics:
     kind: state
     owner: any
     persist: true
+  - name: spatial/surface_update
+    message: jbot.v1.SurfaceUpdate
+    kind: stream
+    owner: phone
+  - name: spatial/surface_interest
+    message: jbot.v1.SurfaceInterest
+    kind: stream
+    owner: dashboard
+  - name: spatial/route_preview
+    message: jbot.v1.RoutePreview
+    kind: state
+    owner: dashboard
+  - name: spatial/room_library
+    message: jbot.v1.RoomLibrary
+    kind: state
+    owner: phone
+    persist: true
+  - name: spatial/map_annotations
+    message: jbot.v1.MapAnnotations
+    kind: state
+    owner: dashboard
+    persist: true

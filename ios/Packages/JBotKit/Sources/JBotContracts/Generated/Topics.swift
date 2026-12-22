@@ -21,6 +21,9 @@ public enum Topics {
     public static let calibrationCancel = Topic<JBCancelCalibration>(
         name: "calibration/cancel", kind: .command, owner: .robot, persist: false
     )
+    public static let calibrationObservation = Topic<JBDriveObservation>(
+        name: "calibration/observation", kind: .state, owner: .robot, persist: false
+    )
     public static let calibrationStart = Topic<JBStartCalibration>(
         name: "calibration/start", kind: .command, owner: .robot, persist: false
     )
@@ -57,13 +60,31 @@ public enum Topics {
     public static let perceptionDetections = Topic<JBDetections>(
         name: "perception/detections", kind: .stream, owner: .any, persist: false
     )
+    public static let perceptionLocatedDetections = Topic<JBDetections>(
+        name: "perception/located_detections", kind: .stream, owner: .phone, persist: false
+    )
+    public static let spatialMapAnnotations = Topic<JBMapAnnotations>(
+        name: "spatial/map_annotations", kind: .state, owner: .dashboard, persist: true
+    )
     public static let spatialPhoneMount = Topic<JBPhoneMount>(
         name: "spatial/phone_mount", kind: .state, owner: .any, persist: true
     )
     public static let spatialPhonePose = Topic<JBPhonePose>(
         name: "spatial/phone_pose", kind: .stream, owner: .phone, persist: false
     )
+    public static let spatialRoomLibrary = Topic<JBRoomLibrary>(
+        name: "spatial/room_library", kind: .state, owner: .phone, persist: true
+    )
     public static let spatialRoomMap = Topic<JBRoomMap>(
         name: "spatial/room_map", kind: .state, owner: .phone, persist: true
+    )
+    public static let spatialRoutePreview = Topic<JBRoutePreview>(
+        name: "spatial/route_preview", kind: .state, owner: .dashboard, persist: false
+    )
+    public static let spatialSurfaceInterest = Topic<JBSurfaceInterest>(
+        name: "spatial/surface_interest", kind: .stream, owner: .dashboard, persist: false
+    )
+    public static let spatialSurfaceUpdate = Topic<JBSurfaceUpdate>(
+        name: "spatial/surface_update", kind: .stream, owner: .phone, persist: false
     )
 }

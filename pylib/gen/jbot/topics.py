@@ -43,6 +43,9 @@ class Topic(Generic[M]):
 CALIBRATION_CANCEL: Final = Topic(
     "calibration/cancel", calibration_pb2.CancelCalibration, Kind.COMMAND, Owner.ROBOT, persist=False
 )
+CALIBRATION_OBSERVATION: Final = Topic(
+    "calibration/observation", calibration_pb2.DriveObservation, Kind.STATE, Owner.ROBOT, persist=False
+)
 CALIBRATION_START: Final = Topic(
     "calibration/start", calibration_pb2.StartCalibration, Kind.COMMAND, Owner.ROBOT, persist=False
 )
@@ -79,18 +82,37 @@ PERCEPTION_CONFIG: Final = Topic(
 PERCEPTION_DETECTIONS: Final = Topic(
     "perception/detections", perception_pb2.Detections, Kind.STREAM, Owner.ANY, persist=False
 )
+PERCEPTION_LOCATED_DETECTIONS: Final = Topic(
+    "perception/located_detections", perception_pb2.Detections, Kind.STREAM, Owner.PHONE, persist=False
+)
+SPATIAL_MAP_ANNOTATIONS: Final = Topic(
+    "spatial/map_annotations", spatial_pb2.MapAnnotations, Kind.STATE, Owner.DASHBOARD, persist=True
+)
 SPATIAL_PHONE_MOUNT: Final = Topic(
     "spatial/phone_mount", spatial_pb2.PhoneMount, Kind.STATE, Owner.ANY, persist=True
 )
 SPATIAL_PHONE_POSE: Final = Topic(
     "spatial/phone_pose", spatial_pb2.PhonePose, Kind.STREAM, Owner.PHONE, persist=False
 )
+SPATIAL_ROOM_LIBRARY: Final = Topic(
+    "spatial/room_library", spatial_pb2.RoomLibrary, Kind.STATE, Owner.PHONE, persist=True
+)
 SPATIAL_ROOM_MAP: Final = Topic(
     "spatial/room_map", spatial_pb2.RoomMap, Kind.STATE, Owner.PHONE, persist=True
+)
+SPATIAL_ROUTE_PREVIEW: Final = Topic(
+    "spatial/route_preview", spatial_pb2.RoutePreview, Kind.STATE, Owner.DASHBOARD, persist=False
+)
+SPATIAL_SURFACE_INTEREST: Final = Topic(
+    "spatial/surface_interest", spatial_pb2.SurfaceInterest, Kind.STREAM, Owner.DASHBOARD, persist=False
+)
+SPATIAL_SURFACE_UPDATE: Final = Topic(
+    "spatial/surface_update", spatial_pb2.SurfaceUpdate, Kind.STREAM, Owner.PHONE, persist=False
 )
 
 ALL: Final[tuple[Topic[Message], ...]] = (
     CALIBRATION_CANCEL,
+    CALIBRATION_OBSERVATION,
     CALIBRATION_START,
     CALIBRATION_STATUS,
     CAMERA_FRAME,
@@ -103,8 +125,14 @@ ALL: Final[tuple[Topic[Message], ...]] = (
     HUB_PRESENCE,
     PERCEPTION_CONFIG,
     PERCEPTION_DETECTIONS,
+    PERCEPTION_LOCATED_DETECTIONS,
+    SPATIAL_MAP_ANNOTATIONS,
     SPATIAL_PHONE_MOUNT,
     SPATIAL_PHONE_POSE,
+    SPATIAL_ROOM_LIBRARY,
     SPATIAL_ROOM_MAP,
+    SPATIAL_ROUTE_PREVIEW,
+    SPATIAL_SURFACE_INTEREST,
+    SPATIAL_SURFACE_UPDATE,
 )
 BY_NAME: Final[dict[str, Topic[Message]]] = {topic.name: topic for topic in ALL}

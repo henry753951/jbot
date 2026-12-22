@@ -113,6 +113,9 @@ public nonisolated struct JBDriveParams: Sendable {
 
   public var commandTimeoutMs: UInt32 = 0
 
+  /// Opt in to temporary, reduction-only straight-line wheel balancing.
+  public var adaptiveTrim: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -285,7 +288,7 @@ nonisolated extension JBWheelDuty: SwiftProtobuf.Message, SwiftProtobuf._Message
 
 nonisolated extension JBDriveParams: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".DriveParams"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}left_mps_per_duty\0\u{3}right_mps_per_duty\0\u{3}left_deadband\0\u{3}right_deadband\0\u{3}track_width_m\0\u{3}max_duty\0\u{3}command_timeout_ms\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}left_mps_per_duty\0\u{3}right_mps_per_duty\0\u{3}left_deadband\0\u{3}right_deadband\0\u{3}track_width_m\0\u{3}max_duty\0\u{3}command_timeout_ms\0\u{3}adaptive_trim\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -300,6 +303,7 @@ nonisolated extension JBDriveParams: SwiftProtobuf.Message, SwiftProtobuf._Messa
       case 5: try { try decoder.decodeSingularFloatField(value: &self.trackWidthM) }()
       case 6: try { try decoder.decodeSingularFloatField(value: &self.maxDuty) }()
       case 7: try { try decoder.decodeSingularUInt32Field(value: &self.commandTimeoutMs) }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.adaptiveTrim) }()
       default: break
       }
     }
@@ -327,6 +331,9 @@ nonisolated extension JBDriveParams: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if self.commandTimeoutMs != 0 {
       try visitor.visitSingularUInt32Field(value: self.commandTimeoutMs, fieldNumber: 7)
     }
+    if self.adaptiveTrim != false {
+      try visitor.visitSingularBoolField(value: self.adaptiveTrim, fieldNumber: 8)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -338,6 +345,7 @@ nonisolated extension JBDriveParams: SwiftProtobuf.Message, SwiftProtobuf._Messa
     if lhs.trackWidthM != rhs.trackWidthM {return false}
     if lhs.maxDuty != rhs.maxDuty {return false}
     if lhs.commandTimeoutMs != rhs.commandTimeoutMs {return false}
+    if lhs.adaptiveTrim != rhs.adaptiveTrim {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

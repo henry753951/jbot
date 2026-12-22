@@ -28,3 +28,20 @@ message CalibrationStatus {
   float progress = 3;
   string message = 4;
 }
+
+// Recent effective wheel speeds relative to the current drive model during
+// steady forward travel. Ratios include slip and pose error.
+message DriveObservation {
+  uint32 windows = 1;
+  float left_ratio = 2;
+  float right_ratio = 3;
+  // Larger of the two median absolute deviations, in ratio units.
+  float spread = 4;
+  fixed64 captured_at_unix_ns = 5;
+  // Temporary fractional reductions above deadband for forward straight twists.
+  // Zero when inactive. Never persisted as fitted model gains.
+  float left_trim = 6;
+  float right_trim = 7;
+  // Inspect traction and mount. Never a request to start test motion.
+  bool check_calibration = 8;
+}

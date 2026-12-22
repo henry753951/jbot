@@ -21,6 +21,7 @@ message PhonePose {
   TrackingState tracking = 2;
   // Capture time of the camera frame, hub time base.
   fixed64 captured_at_unix_ns = 3;
+  string room_id = 4;
 }
 
 enum SurfaceKind {
@@ -38,6 +39,8 @@ message RoomSurface {
   SurfaceKind kind = 1;
   Pose pose = 2;
   Vector3 size = 3;
+  // Optional floor outline in the room world frame, in metres.
+  repeated Vector3 polygon = 4;
 }
 
 // An obstacle as an oriented box centred on `pose`.
@@ -56,6 +59,39 @@ message RoomMap {
   fixed64 scanned_at_unix_ns = 3;
   repeated RoomSurface surfaces = 4;
   repeated RoomObject objects = 5;
+  repeated RoomSection sections = 6;
+}
+
+message RoomSection {
+  string label = 1;
+  Vector3 center = 2;
+}
+
+// Layouts only. Never contains ARWorldMap, raw capture data or images.
+message RoomLibrary {
+  repeated RoomMap maps = 1;
+}
+
+// Keys are scoped to an immutable scan: surface:N, object:N, section:N
+// or zone:UUID. Only zones have a center and optional +X/+Z extents in metres.
+message MapLabel {
+  string key = 1;
+  string text = 2;
+  Vector3 center = 3;
+  float width_m = 4;
+  float depth_m = 5;
+}
+
+message RoomLabels {
+  string room_id = 1;
+  fixed64 scanned_at_unix_ns = 2;
+  repeated MapLabel labels = 3;
+  string title = 4;
+}
+
+// Sparse user overrides, independent of the phone's original layout.
+message MapAnnotations {
+  repeated RoomLabels rooms = 1;
 }
 
 // Where the phone sits on the robot, in the robot frame: origin at the centre
@@ -65,4 +101,45 @@ message PhoneMount {
   float left_m = 2;
   // Phone camera direction relative to robot forward, counter-clockwise.
   float yaw_rad = 3;
+}
+
+// Sparse observed surface samples, never a guarantee that unobserved space is clear.
+// Each fixed32 packs x,y,z as 11,10,11 bits (least significant first), biased
+// by 1024,512,1024 in 5 cm cells in room coordinates. Cell i spans [i,i+1).
+// A snapshot replaces the session. Otherwise require the previous revision.
+message SurfaceUpdate {
+  string room_id = 1;
+  string session_id = 2;
+  uint32 revision = 3;
+  bool snapshot = 4;
+  repeated fixed32 added = 5;
+  repeated fixed32 removed = 6;
+}
+
+// A viewer renews its interest every 2 s. A phone pauses updates after 6 s
+// without interest and sends a snapshot on request or when resuming.
+message SurfaceInterest {
+  bool needs_snapshot = 1;
+  // Renew only the preview actually checked against a fresh surface.
+  uint64 active_check = 2;
+}
+
+// Preview only. Waypoints and the sampled path use the saved room frame in
+// metres. An empty path clears the overlay. Never a drive command.
+message RoutePreview {
+  string room_id = 1;
+  repeated Vector3 waypoints = 2;
+  repeated Vector3 path = 3;
+  float clearance_m = 4;
+  // Physical footprint width, excluding clearance. Zero for older previews.
+  float body_width_m = 5;
+  // Current depth assessment. Indices refer to the segment from path[i] to path[i + 1].
+  repeated uint32 blocked_segments = 6;
+  repeated uint32 unknown_segments = 7;
+  // Symmetric length about the pivot. clearance_m includes the corner radius and margin.
+  float body_length_m = 8;
+  // Nonzero when checked against live depth, renewed via SurfaceInterest.
+  uint64 depth_check = 9;
+  // Keep the requested waypoints but withdraw the path until a detour exists.
+  bool no_route = 10;
 }

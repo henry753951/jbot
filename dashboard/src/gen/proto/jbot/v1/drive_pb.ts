@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file jbot/v1/drive.proto.
  */
 export const file_jbot_v1_drive: GenFile = /*@__PURE__*/
-  fileDesc("ChNqYm90L3YxL2RyaXZlLnByb3RvEgdqYm90LnYxImMKDERyaXZlQ29tbWFuZBIfCgV0d2lzdBgBIAEoCzIOLmpib3QudjEuVHdpc3RIABIoCgp3aGVlbF9kdXR5GAIgASgLMhIuamJvdC52MS5XaGVlbER1dHlIAEIICgZ0YXJnZXQiMAoFVHdpc3QSEgoKbGluZWFyX21wcxgBIAEoAhITCgthbmd1bGFyX3JwcxgCIAEoAiIoCglXaGVlbER1dHkSDAoEbGVmdBgBIAEoAhINCgVyaWdodBgCIAEoAiK4AQoLRHJpdmVQYXJhbXMSGQoRbGVmdF9tcHNfcGVyX2R1dHkYASABKAISGgoScmlnaHRfbXBzX3Blcl9kdXR5GAIgASgCEhUKDWxlZnRfZGVhZGJhbmQYAyABKAISFgoOcmlnaHRfZGVhZGJhbmQYBCABKAISFQoNdHJhY2tfd2lkdGhfbRgFIAEoAhIQCghtYXhfZHV0eRgGIAEoAhIaChJjb21tYW5kX3RpbWVvdXRfbXMYByABKA0iRAoKRHJpdmVTdGF0ZRIjCgdhcHBsaWVkGAEgASgLMhIuamJvdC52MS5XaGVlbER1dHkSEQoJdGltZWRfb3V0GAIgASgIQlsKC2NvbS5qYm90LnYxQgpEcml2ZVByb3RvUAGiAgNKWFiqAgdKYm90LlYxugICSkLKAgdKYm90XFYx4gITSmJvdFxWMVxHUEJNZXRhZGF0YeoCCEpib3Q6OlYxYgZwcm90bzM");
+  fileDesc("ChNqYm90L3YxL2RyaXZlLnByb3RvEgdqYm90LnYxImMKDERyaXZlQ29tbWFuZBIfCgV0d2lzdBgBIAEoCzIOLmpib3QudjEuVHdpc3RIABIoCgp3aGVlbF9kdXR5GAIgASgLMhIuamJvdC52MS5XaGVlbER1dHlIAEIICgZ0YXJnZXQiMAoFVHdpc3QSEgoKbGluZWFyX21wcxgBIAEoAhITCgthbmd1bGFyX3JwcxgCIAEoAiIoCglXaGVlbER1dHkSDAoEbGVmdBgBIAEoAhINCgVyaWdodBgCIAEoAiLPAQoLRHJpdmVQYXJhbXMSGQoRbGVmdF9tcHNfcGVyX2R1dHkYASABKAISGgoScmlnaHRfbXBzX3Blcl9kdXR5GAIgASgCEhUKDWxlZnRfZGVhZGJhbmQYAyABKAISFgoOcmlnaHRfZGVhZGJhbmQYBCABKAISFQoNdHJhY2tfd2lkdGhfbRgFIAEoAhIQCghtYXhfZHV0eRgGIAEoAhIaChJjb21tYW5kX3RpbWVvdXRfbXMYByABKA0SFQoNYWRhcHRpdmVfdHJpbRgIIAEoCCJECgpEcml2ZVN0YXRlEiMKB2FwcGxpZWQYASABKAsyEi5qYm90LnYxLldoZWVsRHV0eRIRCgl0aW1lZF9vdXQYAiABKAhCWwoLY29tLmpib3QudjFCCkRyaXZlUHJvdG9QAaICA0pYWKoCB0pib3QuVjG6AgJKQsoCB0pib3RcVjHiAhNKYm90XFYxXEdQQk1ldGFkYXRh6gIISmJvdDo6VjFiBnByb3RvMw");
 
 /**
  * Motion request for the differential drive. The robot stops on its own when
@@ -139,6 +139,13 @@ export type DriveParams = Message<"jbot.v1.DriveParams"> & {
    * @generated from field: uint32 command_timeout_ms = 7;
    */
   commandTimeoutMs: number;
+
+  /**
+   * Opt in to temporary, reduction-only straight-line wheel balancing.
+   *
+   * @generated from field: bool adaptive_trim = 8;
+   */
+  adaptiveTrim: boolean;
 };
 
 /**

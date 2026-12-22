@@ -116,6 +116,38 @@ public nonisolated struct JBCalibrationStatus: Sendable {
   public init() {}
 }
 
+/// Recent effective wheel speeds relative to the current drive model during
+/// steady forward travel. Ratios include slip and pose error.
+public nonisolated struct JBDriveObservation: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var windows: UInt32 = 0
+
+  public var leftRatio: Float = 0
+
+  public var rightRatio: Float = 0
+
+  /// Larger of the two median absolute deviations, in ratio units.
+  public var spread: Float = 0
+
+  public var capturedAtUnixNs: UInt64 = 0
+
+  /// Temporary fractional reductions above deadband for forward straight twists.
+  /// Zero when inactive. Never persisted as fitted model gains.
+  public var leftTrim: Float = 0
+
+  public var rightTrim: Float = 0
+
+  /// Inspect traction and mount. Never a request to start test motion.
+  public var checkCalibration: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate nonisolated let _protobuf_package = "jbot.v1"
@@ -213,6 +245,71 @@ nonisolated extension JBCalibrationStatus: SwiftProtobuf.Message, SwiftProtobuf.
     if lhs.startAtUnixNs != rhs.startAtUnixNs {return false}
     if lhs.progress != rhs.progress {return false}
     if lhs.message != rhs.message {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension JBDriveObservation: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".DriveObservation"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}windows\0\u{3}left_ratio\0\u{3}right_ratio\0\u{1}spread\0\u{3}captured_at_unix_ns\0\u{3}left_trim\0\u{3}right_trim\0\u{3}check_calibration\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.windows) }()
+      case 2: try { try decoder.decodeSingularFloatField(value: &self.leftRatio) }()
+      case 3: try { try decoder.decodeSingularFloatField(value: &self.rightRatio) }()
+      case 4: try { try decoder.decodeSingularFloatField(value: &self.spread) }()
+      case 5: try { try decoder.decodeSingularFixed64Field(value: &self.capturedAtUnixNs) }()
+      case 6: try { try decoder.decodeSingularFloatField(value: &self.leftTrim) }()
+      case 7: try { try decoder.decodeSingularFloatField(value: &self.rightTrim) }()
+      case 8: try { try decoder.decodeSingularBoolField(value: &self.checkCalibration) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.windows != 0 {
+      try visitor.visitSingularUInt32Field(value: self.windows, fieldNumber: 1)
+    }
+    if self.leftRatio.bitPattern != 0 {
+      try visitor.visitSingularFloatField(value: self.leftRatio, fieldNumber: 2)
+    }
+    if self.rightRatio.bitPattern != 0 {
+      try visitor.visitSingularFloatField(value: self.rightRatio, fieldNumber: 3)
+    }
+    if self.spread.bitPattern != 0 {
+      try visitor.visitSingularFloatField(value: self.spread, fieldNumber: 4)
+    }
+    if self.capturedAtUnixNs != 0 {
+      try visitor.visitSingularFixed64Field(value: self.capturedAtUnixNs, fieldNumber: 5)
+    }
+    if self.leftTrim.bitPattern != 0 {
+      try visitor.visitSingularFloatField(value: self.leftTrim, fieldNumber: 6)
+    }
+    if self.rightTrim.bitPattern != 0 {
+      try visitor.visitSingularFloatField(value: self.rightTrim, fieldNumber: 7)
+    }
+    if self.checkCalibration != false {
+      try visitor.visitSingularBoolField(value: self.checkCalibration, fieldNumber: 8)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: JBDriveObservation, rhs: JBDriveObservation) -> Bool {
+    if lhs.windows != rhs.windows {return false}
+    if lhs.leftRatio != rhs.leftRatio {return false}
+    if lhs.rightRatio != rhs.rightRatio {return false}
+    if lhs.spread != rhs.spread {return false}
+    if lhs.capturedAtUnixNs != rhs.capturedAtUnixNs {return false}
+    if lhs.leftTrim != rhs.leftTrim {return false}
+    if lhs.rightTrim != rhs.rightTrim {return false}
+    if lhs.checkCalibration != rhs.checkCalibration {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

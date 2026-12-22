@@ -30,7 +30,7 @@ class WheelDuty(_message.Message):
     def __init__(self, left: _Optional[float] = ..., right: _Optional[float] = ...) -> None: ...
 
 class DriveParams(_message.Message):
-    __slots__ = ("left_mps_per_duty", "right_mps_per_duty", "left_deadband", "right_deadband", "track_width_m", "max_duty", "command_timeout_ms")
+    __slots__ = ("left_mps_per_duty", "right_mps_per_duty", "left_deadband", "right_deadband", "track_width_m", "max_duty", "command_timeout_ms", "adaptive_trim")
     LEFT_MPS_PER_DUTY_FIELD_NUMBER: _ClassVar[int]
     RIGHT_MPS_PER_DUTY_FIELD_NUMBER: _ClassVar[int]
     LEFT_DEADBAND_FIELD_NUMBER: _ClassVar[int]
@@ -38,6 +38,7 @@ class DriveParams(_message.Message):
     TRACK_WIDTH_M_FIELD_NUMBER: _ClassVar[int]
     MAX_DUTY_FIELD_NUMBER: _ClassVar[int]
     COMMAND_TIMEOUT_MS_FIELD_NUMBER: _ClassVar[int]
+    ADAPTIVE_TRIM_FIELD_NUMBER: _ClassVar[int]
     left_mps_per_duty: float
     right_mps_per_duty: float
     left_deadband: float
@@ -45,7 +46,8 @@ class DriveParams(_message.Message):
     track_width_m: float
     max_duty: float
     command_timeout_ms: int
-    def __init__(self, left_mps_per_duty: _Optional[float] = ..., right_mps_per_duty: _Optional[float] = ..., left_deadband: _Optional[float] = ..., right_deadband: _Optional[float] = ..., track_width_m: _Optional[float] = ..., max_duty: _Optional[float] = ..., command_timeout_ms: _Optional[int] = ...) -> None: ...
+    adaptive_trim: bool
+    def __init__(self, left_mps_per_duty: _Optional[float] = ..., right_mps_per_duty: _Optional[float] = ..., left_deadband: _Optional[float] = ..., right_deadband: _Optional[float] = ..., track_width_m: _Optional[float] = ..., max_duty: _Optional[float] = ..., command_timeout_ms: _Optional[int] = ..., adaptive_trim: _Optional[bool] = ...) -> None: ...
 
 class DriveState(_message.Message):
     __slots__ = ("applied", "timed_out")

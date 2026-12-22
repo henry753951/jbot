@@ -36,6 +36,8 @@ message DriveParams {
   float track_width_m = 5;
   float max_duty = 6;
   uint32 command_timeout_ms = 7;
+  // Opt in to temporary, reduction-only straight-line wheel balancing.
+  bool adaptive_trim = 8;
 }
 
 // What the robot actually applied to the motors.
