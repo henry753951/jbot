@@ -1,0 +1,95 @@
+09_left 1 True 22.5 cm3
+print 09_left BoundBox (0, 0, 0, 69, 112.65, 25) closed True
+10_right 1 True 22.5 cm3
+print 10_right BoundBox (0, 1.42109e-14, 0, 69, 112.65, 25) closed True
+11_lock 1 True 1.996 cm3
+print 11_lock BoundBox (0, 0, -7.10543e-15, 21, 36, 5.6) closed True
+13_socket_test 1 True 2.844 cm3
+print 13_socket_test BoundBox (0, 0, 4.44089e-16, 20, 13, 20) closed True
+14_tongue_test 1 True 2.404 cm3
+print 14_tongue_test BoundBox (0, 0, 0, 14, 10, 20) closed True
+12_hook_test 1 True 11.412 cm3
+print 12_hook_test BoundBox (0, 0, 0, 15, 53.65, 25) closed True
+01_shell 1 True 193.655 cm3
+print 01_shell BoundBox (-7.10543e-15, 0, 0, 204.9, 198, 72.5) closed True
+02_cap 1 True 37.507 cm3
+print 02_cap BoundBox (0, 0, 8.52651e-14, 22.2, 205.2, 31.5) closed True
+07_key 1 True 1.266 cm3
+print 07_key BoundBox (0, 0, 0, 33.8, 7, 6.4) closed True
+03_port_test 1 True 8.084 cm3
+print 03_port_test BoundBox (0, 0, 0, 40.5, 14, 22) closed True
+04_fit_test 1 True 33.871 cm3
+print 04_fit_test BoundBox (0, 0, 0, 89, 51, 24) closed True
+08_end_test 1 True 12.018 cm3
+print 08_end_test BoundBox (0, 0, 8.52651e-14, 22.2, 35.6, 31.5) closed True
+05_shoe_test 1 True 17.372 cm3
+print 05_shoe_test BoundBox (-7.10543e-15, 0, 0, 47.9, 32, 48.5) closed True
+06_pitch_test 1 True 16.474 cm3
+print 06_pitch_test BoundBox (0, 0, 0, 30.5, 198, 15) closed True
+01_shell 02_cap overlap mm3 0.0
+01_shell 09_left overlap mm3 0.0
+01_shell 10_right overlap mm3 0.0
+01_shell 11_locks overlap mm3 0.0
+01_shell Keys overlap mm3 0.0
+01_shell Bands overlap mm3 0.0
+01_shell case overlap mm3 0.0
+01_shell camera_guard overlap mm3 0.0
+02_cap 09_left overlap mm3 0.0
+02_cap 10_right overlap mm3 0.0
+02_cap 11_locks overlap mm3 0.0
+02_cap Keys overlap mm3 0.0
+02_cap Bands overlap mm3 0.0
+02_cap case overlap mm3 0.0
+02_cap camera_guard overlap mm3 0.0
+09_left 10_right overlap mm3 0.0
+09_left 11_locks overlap mm3 0.0
+09_left Keys overlap mm3 0.0
+09_left Bands overlap mm3 0.0
+09_left case overlap mm3 0.0
+09_left camera_guard overlap mm3 0.0
+10_right 11_locks overlap mm3 0.0
+10_right Keys overlap mm3 0.0
+10_right Bands overlap mm3 0.0
+10_right case overlap mm3 0.0
+10_right camera_guard overlap mm3 0.0
+11_locks Keys overlap mm3 0.0
+11_locks Bands overlap mm3 0.0
+11_locks case overlap mm3 0.0
+11_locks camera_guard overlap mm3 0.0
+Keys Bands overlap mm3 0.0
+Keys case overlap mm3 0.0
+Keys camera_guard overlap mm3 0.0
+Bands case overlap mm3 0.0
+Bands camera_guard overlap mm3 0.0
+01_shell ClearGauge visual overlap mm3 0.0
+01_shell SensorEnvelope visual overlap mm3 0.0
+02_cap ClearGauge visual overlap mm3 0.0
+02_cap SensorEnvelope visual overlap mm3 0.0
+09_left ClearGauge visual overlap mm3 0.0
+09_left SensorEnvelope visual overlap mm3 0.0
+10_right ClearGauge visual overlap mm3 0.0
+10_right SensorEnvelope visual overlap mm3 0.0
+11_locks ClearGauge visual overlap mm3 0.0
+11_locks SensorEnvelope visual overlap mm3 0.0
+Keys ClearGauge visual overlap mm3 0.0
+Keys SensorEnvelope visual overlap mm3 0.0
+Bands ClearGauge visual overlap mm3 0.0
+Bands SensorEnvelope visual overlap mm3 0.0
+stock 835 retained 835 removed []
+01_shell overlaps mm3 []
+02_cap overlaps mm3 []
+09_left overlaps mm3 []
+10_right overlaps mm3 []
+11_locks overlaps mm3 []
+Keys overlaps mm3 []
+Bands overlaps mm3 []
+case overlaps mm3 []
+guard overlaps mm3 []
+keepout 1 overlaps mm3 []
+keepout 2 overlaps mm3 []
+keepout 3 overlaps mm3 []
+keepout 4 overlaps mm3 []
+bottom driver overlaps mm3 []
+bottom driver overlaps mm3 []
+phone insertion overlaps mm3 []
+USB plug overlaps mm3 []

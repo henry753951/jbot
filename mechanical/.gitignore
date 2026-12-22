@@ -1,0 +1,17 @@
+# Only the current mount is tracked. Earlier iterations stay local, as does
+# anything that contains Waveshare's vehicle CAD, which is not ours to publish.
+/A0*/
+!/A09B/
+/*.zip
+*.FCStd
+*.FCBak
+*.brp
+*.zip
+*.gcode
+*_installed.step
+jetbot.STEP
+preview.ready
+preview.status
+/A09B/ARCO/trials/
+/A09B/ARCO/A09B_ARCO/
+__pycache__/

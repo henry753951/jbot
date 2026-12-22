@@ -1,0 +1,52 @@
+frame
+Deck 0.0
+Boards 1.2
+Fan 1.9
+Antennas 56.432
+rotation 1.6
+09_left
+Deck 0.25
+Boards 2.8
+Fan 41.1
+Antennas 14.767
+rotation 20.66
+lateral sweep BoundBox (-69, 37, -43.65, 1.77636e-14, 117, 69)
+Deck 0.25
+Boards 2.8
+Fan 41.1
+Antennas 14.767
+rotation 20.66
+overlaps mm3 []
+stop probe dy,dz,mm3 1 0 45.0
+stop probe dy,dz,mm3 0 0.5 38.5
+stop probe dy,dz,mm3 0 -0.5 13.2236
+10_right
+Deck 0.25
+Boards 2.2
+Fan 2.9
+Antennas 14.767
+rotation 20.66
+lateral sweep BoundBox (-69, -117, -43.65, 1.77636e-14, -37, 69)
+Deck 0.25
+Boards 2.2
+Fan 2.9
+Antennas 14.767
+rotation 20.66
+overlaps mm3 []
+stop probe dy,dz,mm3 1 0 45.0
+stop probe dy,dz,mm3 0 0.5 38.5
+stop probe dy,dz,mm3 0 -0.5 13.2236
+locked pins
+Deck 48.0
+Boards 17.332
+Fan 5.6
+Antennas 50.982
+rotation 33.769
+retracted insertion envelope 47.5
+overlaps mm3 []
+locked lift probe mm, overlap mm3 0.4 0.0
+locked lift probe mm, overlap mm3 1 2.8
+retracted insertion envelope -47.5
+overlaps mm3 []
+locked lift probe mm, overlap mm3 0.4 0.0
+locked lift probe mm, overlap mm3 1 2.8

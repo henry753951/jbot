@@ -23,6 +23,7 @@ dashboard  ──┼── sync hub (server) ───────────�
 | `inference/` | Remote object detection service (YOLO26)                                      | Python 3.12, uv, Ultralytics, PyTorch |
 | `ios/`       | Phone app                                                                     | Swift 6, SwiftUI, ARKit, RoomPlan     |
 | `dashboard/` | Web dashboard, served by the hub                                              | React 19, Vite, Astryx, three.js      |
+| `mechanical/` | Printable phone mount                                                        | FreeCAD Python                        |
 | `tools/`     | Code generators                                                               | Python scripts run with `uv run`      |
 | `docs/`      | Architecture and decision records                                             |                                       |
 

@@ -1,0 +1,73 @@
+import FreeCAD as App, FreeCADGui as Gui, os
+from PySide import QtCore
+from pathlib import Path
+root=Path(__file__).resolve().parent
+def begin(root):
+    import FreeCAD as App, FreeCADGui as Gui, os, traceback
+    from PySide import QtCore
+    import Part
+    doc=App.newDocument('JBot_A09B')
+    for label in ['OriginalMount','OriginalCamera','LowerScrews','Deck','Wheels','CameraScrews','Antennas','Boards','Fan','RemainingOEM','01_shell','02_cap','09_left','10_right','11_locks','Keys','Bands','ClearGauge','SensorEnvelope']:
+        b=Part.Shape()
+        b.read(str(root/(label+'.brp')))
+        o=doc.addObject('Part::Feature','Part_'+label)
+        o.Label=label
+        o.Shape=b
+        o.Visibility=True
+        o.ViewObject.show()
+    doc.recompute()
+    view=Gui.activeDocument().activeView()
+    colors={'09_left':(.06,.44,.84),'10_right':(.06,.44,.84),'11_locks':(1.,.69,.04),'OriginalMount':(0.65,0.88,0.1),'LowerScrews':(1.0,0.35,0.03),'OriginalCamera':(0.10,0.13,0.16),'01_shell':(0.09,0.68,0.58),'02_cap':(1.0,.43,.06),'Keys':(.18,.22,.29),'Bands':(.92,.07,.12),'Deck':(0.54,0.81,0.14),'Boards':(0.07,0.24,0.18),'ClearGauge':(0.76,0.82,0.89),'SensorEnvelope':(0.10,0.14,0.20),'RemainingOEM':(0.31,0.34,0.38),'CameraScrews':(0.75,0.77,0.80)}
+    for o in doc.Objects:
+        o.ViewObject.ShapeColor=colors.get(o.Label,(0.14,0.17,0.22))
+        o.ViewObject.DisplayMode='Shaded'
+    doc.recompute()
+    view.setCameraOrientation(App.Rotation(App.Vector(),App.Vector(0,0,1),App.Vector(-2.4,-6,1.75),'ZYX'))
+    view.fitAll()
+    Gui.getMainWindow().showNormal()
+    Gui.getMainWindow().raise_()
+    Gui.getMainWindow().activateWindow()
+    doc.saveAs(str(root/'JBot_A09B.FCStd'))
+    state=[(root/'preview.ready').stat().st_mtime_ns]
+    name=doc.Name
+    timer=QtCore.QTimer(Gui.getMainWindow())
+    def tick():
+        if App.listDocuments().get(name) is not doc:
+            timer.stop()
+            return
+        flag=root/'preview.ready'
+        if not flag.exists() or flag.stat().st_mtime_ns<=state[0]:return
+        state[0]=flag.stat().st_mtime_ns
+        try:
+            import Part
+            updates={}
+            for label in ['01_shell','02_cap','09_left','10_right','11_locks','Keys','Bands','ClearGauge','SensorEnvelope']:
+                b=Part.Shape()
+                b.read(str(root/(label+'.brp')))
+                updates[label]=b
+            for label,b in updates.items():
+                doc.getObjectsByLabel(label)[0].Shape=b
+            doc.recompute()
+            (root/'preview.status').write_text('updated '+str(state[0]))
+        except Exception:
+            (root/'preview.status').write_text(traceback.format_exc())
+    timer.timeout.connect(tick)
+    timer.start(1200)
+    def focus():
+        if App.listDocuments().get(name) is doc:
+            from PySide import QtGui
+            mdi=Gui.getMainWindow().findChild(QtGui.QMdiArea)
+            if mdi:
+                for w in mdi.subWindowList():
+                    if 'JBot_A09B' in w.windowTitle():
+                        mdi.setActiveSubWindow(w)
+                        break
+            view.setCameraOrientation(App.Rotation(App.Vector(),App.Vector(0,0,1),App.Vector(-2.4,-6,1.75),'ZYX'))
+            view.fitAll()
+            Gui.getMainWindow().raise_()
+            Gui.getMainWindow().activateWindow()
+            view.saveImage(str(root/'viewport.png'),1040,880,'Current')
+    QtCore.QTimer.singleShot(3000,focus)
+    App.JBotPreview=(timer,tick)
+    (root/'preview.status').write_text('open '+doc.Name)
+begin(root)
