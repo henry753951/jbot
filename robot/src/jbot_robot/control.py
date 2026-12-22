@@ -48,6 +48,13 @@ class Control:
     def mode(self) -> ControlMode:
         return self._current.mode
 
+    @property
+    def driving_straight(self) -> bool:
+        return self._drive.driving_straight
+
+    def set_trim(self, left: float, right: float) -> None:
+        self._drive.set_trim(left, right)
+
     async def start(self) -> None:
         """Adopt an e-stop the hub still holds from before a restart, then serve the commands.
 

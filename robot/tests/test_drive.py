@@ -248,3 +248,48 @@ async def test_the_estop_latches_and_keeps_stopping_when_the_motors_refuse() -> 
 
     await asyncio.sleep(0.3)
     assert (motors.left, motors.right) == (0.0, 0.0)
+
+
+async def test_trim_only_reduces_above_deadband_after_limiting_straight_twists() -> None:
+    drive, motors, _ = controlled()
+    params = DriveParams()
+    params.CopyFrom(PARAMS)
+    params.left_deadband = params.right_deadband = 0.1
+    drive.follow_params(params)
+    straight = DriveCommand(twist=Twist(linear_mps=2))
+    drive.command(straight)
+    drive.set_trim(0.04, 0)
+    drive.command(straight)
+    assert (motors.left, motors.right) == pytest.approx((0.5, 0.5))
+    params.adaptive_trim = True
+    drive.follow_params(params)
+    for bad in ((-0.04, 0), (0.05, 0), (0, float("nan")), (0.01, 0.01)):
+        drive.set_trim(*bad)
+        drive.command(straight)
+        assert (motors.left, motors.right) == pytest.approx((0.5, 0.5))
+    drive.set_trim(0.04, 0)
+    assert (motors.left, motors.right) == pytest.approx((0.5, 0.5))
+    drive.command(straight)
+    assert (motors.left, motors.right) == pytest.approx((0.484, 0.5))
+    for command in (
+        DriveCommand(twist=Twist(linear_mps=-0.1)),
+        DriveCommand(twist=Twist(linear_mps=0.1, angular_rps=0.1)),
+        DriveCommand(wheel_duty=WheelDuty(left=0.3, right=0.3)),
+    ):
+        drive.command(straight)
+        drive.set_trim(0, 0.04)
+        drive.command(command)
+        expected = (
+            twist_to_duty(command.twist, params)
+            if command.HasField("twist")
+            else command.wheel_duty
+        )
+        assert (motors.left, motors.right) == pytest.approx((expected.left, expected.right))
+    drive.command(straight)
+    drive.set_trim(0, 0.04)
+    with drive.exclusive() as apply:
+        apply(WheelDuty(left=0.3, right=0.3))
+        assert (motors.left, motors.right) == pytest.approx((0.3, 0.3))
+    drive.command(straight)
+    assert (motors.left, motors.right) == pytest.approx((0.5, 0.5))
+    drive.close()

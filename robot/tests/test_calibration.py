@@ -30,7 +30,7 @@ from jbot.v1.control_pb2 import (
     SetEstop,
 )
 from jbot.v1.drive_pb2 import DriveCommand, DriveParams, Twist
-from jbot.v1.spatial_pb2 import TRACKING_STATE_LIMITED, PhonePose
+from jbot.v1.spatial_pb2 import TRACKING_STATE_LIMITED, PhoneMount, PhonePose
 from jbot.v1.sync_pb2 import ROLE_DASHBOARD, ROLE_PHONE
 from jbot_client import CallError, HubClient
 from jbot_robot.drive import DEFAULT_PARAMS
@@ -334,5 +334,63 @@ def test_a_max_duty_too_close_to_the_deadband_is_refused(
         assert status.phase == CALIBRATION_PHASE_FAILED
         assert status.message.startswith("max_duty 0.20 leaves too little room")
         assert robot.motors.peak <= 0.2
+
+    calibrate(run_virtual, tmp_path, scenario)
+
+
+def test_passive_trim_follows_noisy_phone_feedback_and_expires(
+    run_virtual: RunVirtual, tmp_path: Path
+) -> None:
+    async def scenario(robot: Robot) -> None:
+        hub = robot.dashboard
+        truth = HIDDEN_DRIVE
+        params = DriveParams(
+            left_mps_per_duty=truth.left_mps_per_duty,
+            right_mps_per_duty=truth.right_mps_per_duty / 1.05,
+            left_deadband=truth.left_deadband,
+            right_deadband=truth.right_deadband,
+            track_width_m=truth.track_width_m,
+            max_duty=0.65,
+            command_timeout_ms=500,
+            adaptive_trim=True,
+        )
+        mount = PhoneMount(
+            forward_m=truth.mount_forward_m, left_m=truth.mount_left_m, yaw_rad=truth.mount_yaw_rad
+        )
+        await hub.publish(topics.DRIVE_PARAMS, params)
+        await hub.publish(topics.SPATIAL_PHONE_MOUNT, mount)
+        await asyncio.sleep(0.2)
+        assert robot.motors.peak == 0
+        command = DriveCommand(twist=Twist(linear_mps=0.18))
+        for _ in range(60):
+            await hub.publish(topics.DRIVE_COMMAND, command)
+            await asyncio.sleep(0.05)
+        baseline = robot.motors.left, robot.motors.right
+        for _ in range(120):
+            await hub.publish(topics.DRIVE_COMMAND, command)
+            await asyncio.sleep(0.05)
+            if robot.motors.right < baseline[1]:
+                break
+        result = await hub.retained(topics.CALIBRATION_OBSERVATION)
+        assert result is not None
+        assert result.windows >= 5
+        assert result.left_trim == 0
+        assert 0 < result.right_trim <= 0.04
+        assert robot.motors.left == baseline[0]
+        assert robot.motors.right < baseline[1]
+        robot.stop_phone()
+        for _ in range(36):
+            await hub.publish(topics.DRIVE_COMMAND, command)
+            await asyncio.sleep(0.05)
+        assert (robot.motors.left, robot.motors.right) == baseline
+        result = await hub.retained(topics.CALIBRATION_OBSERVATION)
+        assert result is not None
+        assert result.right_trim == 0
+        assert await hub.retained(topics.DRIVE_PARAMS) == params
+        assert not any(status.phase == CALIBRATION_PHASE_RUNNING for status in robot.statuses)
+        await asyncio.sleep(31)
+        result = await hub.retained(topics.CALIBRATION_OBSERVATION)
+        assert result is not None
+        assert result.windows == 0
 
     calibrate(run_virtual, tmp_path, scenario)

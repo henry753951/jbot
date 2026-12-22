@@ -36,7 +36,7 @@ async def run(hub: HubClient, motors: Motors) -> None:
     drive_state = LatestPublisher(hub, topics.DRIVE_STATE)
     drive = DriveController(motors, drive_state.put)
     control = Control(hub, drive)
-    calibration = Calibration(hub, control)
+    calibration = Calibration(hub, control, drive_state)
     try:
         await control.start()
         await calibration.start()
@@ -63,6 +63,7 @@ async def _follow_connection(hub: HubClient, control: Control, calibration: Cali
         if await hub.retained(topics.DRIVE_PARAMS) is None:
             await hub.publish(topics.DRIVE_PARAMS, DEFAULT_PARAMS)
         await hub.wait_disconnected()
+        calibration.disconnected()
         log.warning("lost the hub; the motors stop within the command timeout")
 
 

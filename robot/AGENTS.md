@@ -52,6 +52,8 @@ Dropped commands are logged once per sender per mode.
 | Know who sent a message                     | `hub.deliveries(topics.X)` yields `Delivery(message, sender)` |
 | Whether a sender may drive now              | `control.admits(sender)`                                 |
 | Twist to wheel duty, enforce `max_duty`     | `twist_to_duty`, `limit_duty` in `src/jbot_robot/drive/kinematics.py` |
+| Opt-in straight-line balancing | `WheelObserver` checks consistency, `Control.set_trim` leases a reduction to `DriveController` for 1.5 s. Only forward straight twists qualify. Never change persisted gains or initiate calibration. |
+| Passive wheel response estimates | `WheelObserver` in `calibration/observer.py`, published on `calibration/observation` |
 | The wheel model (deadband, m/s per duty)    | `wheel_speed` in `src/jbot_robot/drive/kinematics.py`    |
 | Move the robot with nothing else interfering | `with control.calibrating() as apply:` (still `max_duty`, the timeout and the e-stop) |
 | Motors in code and tests                    | `Motors`, `SimulatedMotors`, `MotorHat` in `src/jbot_robot/hardware/` |

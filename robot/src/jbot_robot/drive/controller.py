@@ -22,6 +22,9 @@ DEFAULT_PARAMS: Final = DriveParams(
     command_timeout_ms=500,
 )
 
+MAX_TRIM: Final = 0.04
+TRIM_LEASE_S: Final = 1.5
+
 MAX_COMMAND_TIMEOUT_MS: Final = 2000
 """Longest command timeout the drive accepts: drive/params may come from any client, and a
 longer one would let the robot keep driving that long after its commands stop."""
@@ -51,10 +54,29 @@ class DriveController:
         self._watchdog: asyncio.TimerHandle | None = None
         self._exclusive = False
         self._estopped = False
+        self._straight = False
+        self._trim = (0.0, 0.0)
+        self._trim_until = 0.0
+
+    @property
+    def driving_straight(self) -> bool:
+        return self._straight
+
+    def set_trim(self, left: float, right: float) -> None:
+        """Lease a reduction for future straight commands, never actuate or rearm the watchdog."""
+        self._trim_until = 0.0
+        if not self._params.adaptive_trim or not self._straight:
+            return
+        if not (0 <= left <= MAX_TRIM and 0 <= right <= MAX_TRIM and (left > 0) != (right > 0)):
+            return
+        self._trim = left, right
+        self._trim_until = asyncio.get_running_loop().time() + TRIM_LEASE_S
 
     def follow_params(self, params: DriveParams) -> None:
         """Use `params` from now on, unless they are invalid (logged and ignored)."""
-        problem = _invalid_reason(params)
+        self._trim_until = 0.0
+        self._straight = False
+        problem = invalid_params_reason(params)
         if problem is not None:
             log.warning("ignoring drive/params: %s", problem)
             return
@@ -64,6 +86,13 @@ class DriveController:
         """Apply a drive/command; ignored under exclusive control or the e-stop."""
         if self._exclusive or self._estopped:
             return
+        self._straight = (
+            command.HasField("twist")
+            and command.twist.linear_mps > 0
+            and command.twist.angular_rps == 0
+        )
+        if not self._straight:
+            self._trim_until = 0.0
         if command.HasField("twist"):
             self._apply(twist_to_duty(command.twist, self._params))
         elif command.HasField("wheel_duty"):
@@ -101,6 +130,8 @@ class DriveController:
             raise RuntimeError("the drive is already under exclusive control")
         if self._estopped:
             raise EstopEngagedError("the e-stop is engaged")
+        self._straight = False
+        self._trim_until = 0.0
         self._exclusive = True
         try:
             yield self._apply_exclusively
@@ -115,6 +146,11 @@ class DriveController:
 
     def _apply(self, requested: WheelDuty) -> None:
         applied = limit_duty(requested, self._params.max_duty)
+        # Scale first. Reducing the peak before saturation would boost the other wheel.
+        if self._straight and asyncio.get_running_loop().time() < self._trim_until:
+            left, right = self._trim
+            applied.left -= left * max(0, applied.left - self._params.left_deadband)
+            applied.right -= right * max(0, applied.right - self._params.right_deadband)
         try:
             self._motors.set_duty(applied.left, applied.right)
         except BaseException:
@@ -146,6 +182,8 @@ class DriveController:
             log.exception("stopping the motors failed; trying again")
 
     def _halt(self, *, timed_out: bool) -> None:
+        self._straight = False
+        self._trim_until = 0.0
         self._disarm_watchdog()
         try:
             self._motors.stop()
@@ -157,7 +195,7 @@ class DriveController:
         self._on_state(DriveState(applied=WheelDuty(), timed_out=timed_out))
 
 
-def _invalid_reason(params: DriveParams) -> str | None:
+def invalid_params_reason(params: DriveParams) -> str | None:
     if not all(math.isfinite(value) for value in _float_fields(params)):
         return "every value must be finite"
     if params.left_mps_per_duty <= 0 or params.right_mps_per_duty <= 0:
