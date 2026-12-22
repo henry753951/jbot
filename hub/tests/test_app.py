@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+import gzip
 import os
 import socket
 import sys
@@ -76,6 +77,27 @@ def test_dashboard_files_are_served_with_index_fallback(tmp_path: Path) -> None:
             sync.send_bytes(Frame(subscribe=Subscribe(topics=["hub/presence"])).SerializeToString())
             presence = Presence.FromString(Frame.FromString(sync.receive_bytes()).publish.payload)
             assert [peer.role for peer in presence.peers] == [ROLE_DASHBOARD]
+
+
+def test_dashboard_negotiates_precompressed_assets(tmp_path: Path) -> None:
+    assets = tmp_path / "dist/assets"
+    assets.mkdir(parents=True)
+    script = b"export const ready = true;"
+    (assets / "app.js").write_bytes(script)
+    (assets / "app.js.gz").write_bytes(gzip.compress(script))
+    (assets / "app.css").write_text("body {}")
+    app = create_app(Settings(state_dir=tmp_path / "state", dashboard_dir=assets.parent))
+    with TestClient(app) as client:
+        encoded = client.get("/assets/app.js", headers={"Accept-Encoding": "br, gzip"})
+        assert encoded.content == script
+        assert encoded.headers["content-type"] == "text/javascript"
+        assert encoded.headers["content-encoding"] == "gzip"
+        assert encoded.headers["vary"] == "Accept-Encoding"
+        plain = client.get("/assets/app.js", headers={"Accept-Encoding": "gzip;q=0"})
+        assert plain.content == script
+        assert "content-encoding" not in plain.headers
+        assert plain.headers["etag"] != encoded.headers["etag"]
+        assert client.get("/assets/app.css").text == "body {}"
 
 
 def test_persisted_state_is_read_from_the_state_dir(tmp_path: Path) -> None:

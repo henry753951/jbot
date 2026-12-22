@@ -616,3 +616,21 @@ async def test_streams_by_datagram_need_a_session_that_presented_the_token(guard
     datagrams.publish("stranger:1", "spatial/phone_pose", PhonePose().SerializeToString(), seq=1)
 
     assert len(watcher.published("spatial/phone_pose")) == 1
+
+
+async def test_pausing_video_only_affects_the_requesting_subscriber(hub: Hub) -> None:
+    phone = await connected(hub, ROLE_PHONE)
+    dashboard = await connected(hub, ROLE_DASHBOARD)
+    service = await connected(hub, ROLE_SERVICE)
+    name = topics.CAMERA_FRAME.name
+    await dashboard.subscribe(name)
+    await service.subscribe(name)
+    for _ in range(2):
+        await dashboard.send(Frame(subscribe=Subscribe(remove_streams=[name])))
+    first = CameraFrame(frame_id=1).SerializeToString()
+    second = CameraFrame(frame_id=2).SerializeToString()
+    await phone.publish(name, first)
+    await dashboard.subscribe(name)
+    await phone.publish(name, second, seq=2)
+    assert dashboard.published(name) == [second]
+    assert service.published(name) == [first, second]

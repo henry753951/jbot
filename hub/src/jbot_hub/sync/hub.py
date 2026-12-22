@@ -236,10 +236,13 @@ class Hub:
             self._retained[topic.name] = publish
             if topic.persist:
                 self._store.save(topic.name, payload)
+        subscribers = self._remote.get(topic.name)
+        if not subscribers:
+            return
         frame = sync_pb2.Frame(publish=publish).SerializeToString()
         stream = topic.name if topic.kind is Kind.STREAM else None
         fits_datagram = stream is not None and len(frame) <= MAX_DATAGRAM_BYTES
-        for peer in list(self._remote.get(topic.name, ())):
+        for peer in list(subscribers):
             if peer is origin:
                 continue
             route = self._datagram_route(peer) if fits_datagram else None
@@ -405,6 +408,14 @@ class Hub:
         requested = [_lookup(name) for name in subscribe.topics]
         for topic in requested:
             _require_subscribable(topic)
+        removed = [_lookup(name) for name in subscribe.remove_streams]
+        for topic in removed:
+            if topic.kind is not Kind.STREAM:
+                raise ProtocolError("only streams can be removed")
+        for topic in removed:
+            if topic.name in peer.subscriptions:
+                peer.subscriptions.remove(topic.name)
+                self._remote[topic.name].discard(peer)
         for topic in requested:
             if topic.name in peer.subscriptions:
                 continue
@@ -421,10 +432,9 @@ class Hub:
             if last is not None and publish.seq <= last:
                 return
             peer.last_seq[topic.name] = publish.seq
-        _decode(topic.message, publish.payload)
-        self._dispatch(
-            topic, publish.sent_at_unix_ns, publish.payload, origin=peer, sender=peer.identity
-        )
+        payload = publish.payload
+        _decode(topic.message, payload)
+        self._dispatch(topic, publish.sent_at_unix_ns, payload, origin=peer, sender=peer.identity)
 
     def _serve(self, peer: _Peer, serve: sync_pb2.Serve) -> None:
         requested = [_lookup(name) for name in serve.topics]

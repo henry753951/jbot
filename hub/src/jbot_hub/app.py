@@ -8,6 +8,7 @@ from pathlib import Path
 
 import uvicorn
 from starlette.applications import Starlette
+from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
 from starlette.routing import BaseRoute, Mount
@@ -77,8 +78,31 @@ class _SinglePageApp(StaticFiles):
     """Static files that answer unknown paths with index.html so client-side routes load."""
 
     async def get_response(self, path: str, scope: Scope) -> Response:
+        headers = Headers(scope=scope)
+        asset = path.startswith("assets/") and path.endswith((".js", ".css"))
+        if (
+            asset
+            and "range" not in headers
+            and "gzip"
+            in {item.strip().lower() for item in headers.get("accept-encoding", "").split(",")}
+        ):
+            try:
+                compressed = await super().get_response(path + ".gz", scope)
+            except HTTPException as error:
+                if error.status_code != 404:
+                    raise
+            else:
+                compressed.headers["Content-Encoding"] = "gzip"
+                compressed.headers["Content-Type"] = (
+                    "text/css" if path.endswith(".css") else "text/javascript"
+                )
+                compressed.headers.add_vary_header("Accept-Encoding")
+                return compressed
         try:
-            return await super().get_response(path, scope)
+            response = await super().get_response(path, scope)
+            if asset:
+                response.headers.add_vary_header("Accept-Encoding")
+            return response
         except HTTPException as error:
             if error.status_code != 404:
                 raise
@@ -140,6 +164,8 @@ def main() -> None:
         create_app(settings),
         host=args.host,
         port=args.port,
+        # Camera frames are already JPEG/HEIC. Avoid deflating them on the event loop.
+        ws_per_message_deflate=False,
         ws_ping_interval=_PING_INTERVAL_S,
         ws_ping_timeout=_PING_TIMEOUT_S,
     )
