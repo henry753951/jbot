@@ -31,3 +31,8 @@ printable phone mount is in [mechanical/](mechanical/README.md).
 
 See [AGENTS.md](AGENTS.md) for how the repository is organised and
 [docs/architecture.md](docs/architecture.md) for the design.
+
+## Licence
+
+[AGPL-3.0](LICENSE). The app and the inference service include Ultralytics
+YOLO26, which is AGPL-3.0.

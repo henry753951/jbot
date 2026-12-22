@@ -8,12 +8,9 @@ laptop or GPU box, never on the robot. Python 3.12, uv. Read the root
 first.
 
 **Licence.** Ultralytics YOLO, both the code and the official weights, is
-AGPL-3.0. Running it for ourselves is fine. If we distribute this service or
-anything that includes it, or let others use a modified version over a
-network, the AGPL requires us to offer the complete corresponding source under
-the AGPL; the alternative is an Ultralytics Enterprise licence. The Core ML
-model in `ios/Resources/Models/` is derived from the same weights, so shipping
-the iOS app with it raises the same question. Decide before any release.
+AGPL-3.0, and so is the Core ML model in `ios/Resources/Models/`. This
+repository is therefore published under the AGPL-3.0 too. Every release that
+includes the model must have its complete source in the public repository.
 
 ## Modules
 
