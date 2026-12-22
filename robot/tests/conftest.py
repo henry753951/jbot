@@ -88,6 +88,9 @@ class HubServer:
             uvicorn.Config(create_app(self._settings), log_level="warning")
         )
         listener = socket.create_server(("127.0.0.1", self._port))
+        # Accepted connections inherit this. With Nagle on, Linux holds a small frame back for up
+        # to 40 ms of real time, by when the virtual clock has jumped far past it.
+        listener.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self._port = listener.getsockname()[1]
         # Listening before the server starts lets clients connect without waiting for it.
         self._serving = asyncio.create_task(self._server.serve(sockets=[listener]))
