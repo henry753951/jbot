@@ -16,6 +16,11 @@ export class Surface {
     return !this.needsSnapshot && now - this.receivedAt < 5500;
   }
 
+  /** Time since the phone last confirmed the surface, changed or not. */
+  ageMs(now = performance.now()) {
+    return this.waiting ? Infinity : now - this.receivedAt;
+  }
+
   get needsSnapshot() {
     return this.waiting;
   }
