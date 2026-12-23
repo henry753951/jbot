@@ -93,7 +93,7 @@ robot-deploy host:
     set -euo pipefail
     token=$(just _hub-token)
     excludes=(--exclude .venv --exclude var --exclude tests --exclude __pycache__ --exclude .pytest_cache --exclude .ruff_cache --exclude .import_linter_cache)
-    ssh {{host}} 'mkdir -p jbot'
+    ssh {{host}} 'mkdir -p jbot/dashboard'
     for package in pylib hub robot; do
         rsync -az --delete "${excludes[@]}" "$package/" "{{host}}:jbot/$package/"
     done

@@ -107,10 +107,12 @@ public final class SimulatedSpatialSession: SpatialSession {
 
     func beginScan() {
         relocalization?.cancel()
+        simulatedCamera.frames.isPaused = true
         report(.noMap)
     }
 
     func endScan(saved: Bool) {
+        simulatedCamera.frames.isPaused = false
         if saved {
             report(.tracking)
         } else {

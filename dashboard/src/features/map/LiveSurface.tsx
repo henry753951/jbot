@@ -3,6 +3,7 @@ import { useThree } from "@react-three/fiber";
 import { Color, DynamicDrawUsage, Matrix4, type InstancedMesh } from "three";
 import { useSceneColors } from "../../scene/useSceneColors";
 import { topics, usePublish, useTopicListener } from "../../sync";
+import { levelCells } from "./floorPlane";
 import { MAX_CELLS, Surface } from "./surface";
 import { isObstacleHeight } from "./voxelPlanner";
 
@@ -10,6 +11,7 @@ export interface Scan {
   roomId: string;
   cells: ReadonlySet<number>;
   fresh: () => boolean;
+  ageMs: () => number;
   confirm: (check: bigint) => void;
 }
 
@@ -39,6 +41,7 @@ export function LiveSurface({
       roomId,
       cells: surface.cells,
       fresh: () => surface.isFresh() && !!surface.cells.size,
+      ageMs: () => surface.ageMs(),
       confirm(value: bigint) {
         surface.confirm(value);
         if (
@@ -60,7 +63,7 @@ export function LiveSurface({
       orange = new Color(colors.door),
       purple = new Color(colors.searching);
     let i = 0;
-    for (const key of surface.cells) {
+    for (const key of levelCells(surface.cells, level)) {
       const x = ((key & 2047) - 1023.5) / 20,
         y = (((key >>> 11) & 1023) - 511.5) / 20,
         z = ((key >>> 21) - 1023.5) / 20;
@@ -96,7 +99,7 @@ export function LiveSurface({
     const live = scan.fresh();
     if (!live) lastSent.current = 0n;
     onLive(live);
-    onScan(live ? { ...scan } : undefined);
+    onScan(live ? { ...scan, cells: levelCells(surface.cells, level) } : undefined);
     if (visible) draw();
   }
   useTopicListener(

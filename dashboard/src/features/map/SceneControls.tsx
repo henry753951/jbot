@@ -2,7 +2,7 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { Toolbar } from "@astryxdesign/core/Toolbar";
-import { Route, Layers, LocateFixed, Scan } from "lucide-react";
+import { Route, Layers, LocateFixed, Navigation, Scan } from "lucide-react";
 import { Popover } from "@astryxdesign/core/Popover";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { lazy, Suspense } from "react";
@@ -12,9 +12,12 @@ import type { CameraView } from "./framing";
 
 const MapLayers = lazy(() => import("./MapLayers"));
 
+/** What tapping the floor does: add waypoints to a preview, or pick where to drive. */
+export type MapTool = "plan" | "go";
+
 export interface SceneControlsProps {
-  editing: boolean;
-  onEdit: (active: boolean) => void;
+  tool: MapTool | undefined;
+  onTool: (tool: MapTool | undefined) => void;
   hasRoom: boolean;
   view: CameraView;
   onView: (view: CameraView) => void;
@@ -32,8 +35,8 @@ export interface SceneControlsProps {
 
 /** View controls floating in the corner of the room view. */
 export function SceneControls({
-  editing,
-  onEdit,
+  tool,
+  onTool,
   hasRoom,
   view,
   onView,
@@ -68,7 +71,7 @@ export function SceneControls({
             label="Follow robot"
             tooltip={
               canFollow || follow
-                ? "Follow robot"
+                ? "Follow behind the robot"
                 : "Follow robot: waiting for the phone's position"
             }
             icon={<Icon icon={LocateFixed} />}
@@ -110,9 +113,18 @@ export function SceneControls({
             tooltip="Plan a route on the floor"
             icon={<Icon icon={Route} />}
             size="sm"
-            isPressed={editing}
-            onPressedChange={onEdit}
+            isPressed={tool === "plan"}
+            onPressedChange={(on) => onTool(on ? "plan" : undefined)}
             isDisabled={!hasRoom}
+          />
+          <ToggleButton
+            label="Go to"
+            tooltip="Tap a destination and drive there"
+            icon={<Icon icon={Navigation} />}
+            size="sm"
+            isPressed={tool === "go"}
+            onPressedChange={(on) => onTool(on ? "go" : undefined)}
+            isDisabled={!hasRoom || !canFollow}
           />
           <IconButton
             label="Frame the room"

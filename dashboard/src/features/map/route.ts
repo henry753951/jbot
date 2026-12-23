@@ -47,6 +47,7 @@ export function planner(room: RoomMap, radius: number, cells?: ReadonlySet<numbe
     hasFloor: false,
     level: Number.isFinite(level) ? level : 0,
     plan: (): Vector2[] => [],
+    settle: (p: Vector2) => p,
   };
   if (!Number.isFinite(radius) || radius <= 0 || (cells?.size && radius > 1)) return unavailable;
   for (const item of [...room.surfaces, ...room.objects]) {
@@ -109,7 +110,8 @@ export function planner(room: RoomMap, radius: number, cells?: ReadonlySet<numbe
     }
   }
   for (const item of room.objects) {
-    if (!item.size) continue;
+    // Chairs move. Where live depth is on, it says where they are now.
+    if (!item.size || (cells?.size && item.category === "chair")) continue;
     const { position, quaternion } = placement(item);
     const axis = new Vector3(1, 0, 0).applyQuaternion(quaternion);
     obstacles.push({
@@ -143,10 +145,10 @@ export function planner(room: RoomMap, radius: number, cells?: ReadonlySet<numbe
     }
     return covered === 1;
   }
-  function leg(a: Vector2, b: Vector2, budget: { remaining: number }) {
+  function leg(a: Vector2, b: Vector2, budget: { remaining: number }, approach: boolean) {
     if (a.distanceToSquared(b) > 50 ** 2) return [];
     if (clear(a, b)) return [a, b];
-    if (hitsVoxel) return voxelDetour(a, b, clear, budget);
+    if (hitsVoxel) return voxelDetour(a, b, clear, budget, approach);
     // Bound the graph, never the collision checks. Try the shortest detours first.
     const candidates = [];
     for (const r of obstacles) {
@@ -198,12 +200,19 @@ export function planner(room: RoomMap, radius: number, cells?: ReadonlySet<numbe
     }
     return [];
   }
-  function plan(points: Vector2[]) {
+  /** With `approach`, the last point may be out of reach under live depth; the path then
+   * ends at the closest spot to it. */
+  function plan(points: Vector2[], approach = false) {
     const first = points[0];
     if (
       !first ||
       points.length > 24 ||
-      points.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y) || !clear(p, p))
+      points.some(
+        (p) =>
+          !Number.isFinite(p.x) ||
+          !Number.isFinite(p.y) ||
+          (!(approach && p === points.at(-1)) && !clear(p, p)),
+      )
     )
       return [];
     const path = [first];
@@ -212,7 +221,7 @@ export function planner(room: RoomMap, radius: number, cells?: ReadonlySet<numbe
       const a = points[i - 1];
       if (!a) continue;
       if (a.distanceTo(b) < 0.05) return [];
-      const section = leg(a, b, budget);
+      const section = leg(a, b, budget, approach && b === points.at(-1));
       if (!section.length) return [];
       for (const [j, p] of section.entries()) {
         const prev = section[j - 1],
@@ -280,5 +289,16 @@ export function planner(room: RoomMap, radius: number, cells?: ReadonlySet<numbe
     }
     return result;
   }
-  return { plan, level, hasFloor: true };
+  /** `p`, or the closest spot within 12 cm that has clearance: a robot that hugs a
+   * corner a little too closely can still plan its way on from there. */
+  function settle(p: Vector2) {
+    for (let reach = 0; reach <= 0.121; reach += 0.03)
+      for (let i = 0; i < (reach ? 16 : 1); i++) {
+        const angle = (i * Math.PI) / 8;
+        const q = new Vector2(p.x + reach * Math.cos(angle), p.y + reach * Math.sin(angle));
+        if (clear(q, q)) return q;
+      }
+    return p;
+  }
+  return { plan, settle, level, hasFloor: true };
 }

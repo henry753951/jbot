@@ -55,6 +55,8 @@ needs a shared home, not a lint exception.
 | Edit `perception/config`, server available   | `editedConfig`, `effectiveConfig`, `inferenceService` in `features/map/perceptionConfig`                                       |
 | Hover, tap and keyboard picking              | `OrientedBox`, `PickTarget`, `pickNearest` in `src/scene/picking`                                                              |
 | Route preview and voxel overlap              | `planner`, `RouteLayer`, `assessRoute` and `LiveSurface` in `features/map`                                                     |
+| Drive to a tapped place                      | `useTrip` (mode, messages), `useNavigation` (inputs, drive/command), `Navigator` (pure, one step per tick) in `features/map`   |
+| Live cells aligned with the map's floor      | `levelCells` in `features/map/floorPlane`                                                                                      |
 | Interactive search simulation                | `SearchPresentation` in `features/search`, via App top bar or `?presentation=search`, keeping the live e-stop                  |
 | Cutaway room and objects                     | `RoomLayout` in `src/scene`                                                                                                    |
 | Theme colors and object categories           | `useSceneColors()`, `SURFACE_COLOR`, `objectGroup()`                                                                           |

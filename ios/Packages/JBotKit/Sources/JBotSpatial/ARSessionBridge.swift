@@ -60,6 +60,10 @@ final class ARSessionBridge: NSObject, ARSessionDelegate, CaptureFrameSink, Send
         }
     }
 
+    var isAwaitingMatch: Bool {
+        state.withLock(\.machine.isAwaitingMatch)
+    }
+
     var viewRotationAngle: Double? {
         state.withLock(\.viewRotationAngle)
     }
@@ -73,7 +77,7 @@ final class ARSessionBridge: NSObject, ARSessionDelegate, CaptureFrameSink, Send
     }
 
     func yieldCaptureFrame(_ image: CVReadOnlyPixelBuffer, intrinsics: simd_float3x3?, capturedAt: Date) {
-        guard frames.hasSubscribers else { return }
+        guard frames.wantsValues else { return }
         let (id, angle, pose) = state.withLock { state in
             state.lastFrameID += 1
             return (state.lastFrameID, state.viewRotationAngle, state.lastPose)
@@ -131,7 +135,7 @@ final class ARSessionBridge: NSObject, ARSessionDelegate, CaptureFrameSink, Send
             logFirstFrame(frame, age: uptime - frame.timestamp)
         }
         poses.yield(pose)
-        if frames.hasSubscribers {
+        if frames.wantsValues {
             frames.yield(CameraFrame(
                 id: frameID,
                 image: CVReadOnlyPixelBuffer(unsafeBuffer: frame.capturedImage),

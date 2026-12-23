@@ -133,6 +133,12 @@ export function RoomCanvas({
   picture,
 }: RoomCanvasProps) {
   const colors = useSceneColors();
+  // Like the planner: chairs move, and live depth shows where they are now.
+  const showsChairs = editor.scan === undefined;
+  const furniture = useMemo(
+    () => map?.objects.filter((item) => showsChairs || item.category !== "chair") ?? [],
+    [map, showsChairs],
+  );
   const robot = useRef<Group>(null);
   const camera = useRef<Group>(null);
   const bounds = useMemo(() => (map ? roomFraming(map) : DEFAULT_FRAMING), [map]);
@@ -172,7 +178,7 @@ export function RoomCanvas({
       <hemisphereLight color={colors.shell} groundColor={colors.grid} intensity={2.2} />
       <directionalLight position={[4, 8, 5]} color={colors.shell} intensity={2.25} />
       <FloorGrid level={level} />
-      {map && <RoomLayout surfaces={map.surfaces} objects={map.objects} level={level} />}
+      {map && <RoomLayout surfaces={map.surfaces} objects={furniture} level={level} />}
       {surfaceKey && (
         <LiveSurface
           onLive={onSurfaceLive}

@@ -13,12 +13,17 @@ export interface PlanRequest {
   map: RoomMap;
   route: RoutePreview;
   cells: ReadonlySet<number>;
+  /** Go as close as possible when the last waypoint is out of reach. */
+  approach?: boolean;
 }
 
-export function solve({ map, route, cells }: PlanRequest) {
+export function solve({ map, route, cells, approach }: PlanRequest) {
   const radius = Math.max(route.clearanceM, cornerRadius(route.bodyWidthM, route.bodyLengthM));
   const solver = planner(map, radius, cells);
-  const line = solver.plan(route.waypoints.map((p) => new Vector2(p.x, p.z)));
+  const line = solver.plan(
+    route.waypoints.map((p) => new Vector2(p.x, p.z)),
+    approach,
+  );
   return create(RoutePreviewSchema, {
     roomId: map.id,
     waypoints: route.waypoints,

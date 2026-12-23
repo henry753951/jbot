@@ -168,9 +168,15 @@ public final class ARKitSpatialSession: SpatialSession {
     }
 
     /// Runs the new video format or HDR choice without resetting tracking:
-    /// the world frame, and so the map frame, carries on.
+    /// the world frame, and so the map frame, carries on. Before the map is
+    /// found there is no such frame to keep, and ARKit would forget the map it
+    /// is looking for, so relocalizing starts over with the new choice.
     func reconfigureTracking() {
         guard state == .running, cameraControl.mode == .tracking, !isScanning else { return }
+        guard !bridge.isAwaitingMatch, tracking != .relocalizing else {
+            activate(maps.active)
+            return
+        }
         session.run(trackingConfiguration())
         cameraControl.trackingDidRun()
         logger.info("Tracking reconfigured: \(self.describe(self.session.configuration))")
@@ -320,6 +326,7 @@ public final class ARKitSpatialSession: SpatialSession {
     func beginScan() {
         precondition(!isScanning, "Only one scan may run at a time")
         isScanning = true
+        bridge.frames.isPaused = true
         bridge.updateMap { $0.unloadMap() }
         depth.reset()
         session.run(scanConfiguration(), options: [.resetTracking, .removeExistingAnchors])
@@ -344,6 +351,7 @@ public final class ARKitSpatialSession: SpatialSession {
     func endScan(saved: Bool) {
         guard isScanning else { return }
         isScanning = false
+        bridge.frames.isPaused = false
         if session.delegate !== bridge {
             logger.notice("RoomPlan replaced the session delegate; restoring it")
             session.delegate = bridge

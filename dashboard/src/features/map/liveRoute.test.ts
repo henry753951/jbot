@@ -61,3 +61,28 @@ it("withdraws a blocked line before a detour is available, then recovers from th
   expect(detour.path.length).toBeGreaterThan(2);
   expect(checked(detour, cells, 124n)?.depthCheck).toBe(124n);
 });
+
+it("goes as close as it can to a goal among obstacles, and past a chair that has moved", () => {
+  const ring = new Set<number>();
+  for (let i = -4; i <= 4; i++)
+    for (let j = -4; j <= 4; j++)
+      if (Math.max(Math.abs(i), Math.abs(j)) === 4) ring.add(key(20 + i, j));
+  expect(solve({ map, route, cells: ring }).noRoute).toBe(true);
+  const near = solve({ map, route, cells: ring, approach: true });
+  expect(near.path.at(-1)?.x).toBeGreaterThan(0.4);
+  expect(near.path.at(-1)?.x).toBeLessThan(0.7);
+  expect(checked(near, ring, 1n)).toBeDefined();
+
+  const chair = create(RoomMapSchema, {
+    id: map.id,
+    surfaces: map.surfaces,
+    objects: [
+      {
+        category: "chair",
+        size: { x: 0.6, y: 1, z: 0.6 },
+        pose: { position: { x: 1, y: 0.5 }, orientation: { w: 1 } },
+      },
+    ],
+  });
+  expect(solve({ map: chair, route, cells: new Set([key(-30, 25)]) }).path).toHaveLength(2);
+});

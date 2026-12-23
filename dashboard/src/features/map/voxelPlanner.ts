@@ -59,6 +59,9 @@ export function voxelCollision(cells: ReadonlySet<number>, level: number, radius
   };
 }
 
+/** A shorter move is not worth looking again from. */
+const MIN_APPROACH_M = 0.15;
+
 interface Node {
   x: number;
   z: number;
@@ -67,12 +70,14 @@ interface Node {
   parent?: Node;
 }
 
-/** Eight-neighbour A* with integer costs. Every edge and shortcut checks the full swept disc. */
+/** Eight-neighbour A* with integer costs. Every edge and shortcut checks the full swept disc.
+ * With `approach`, a goal that cannot be reached gives the way to the closest spot instead. */
 export function voxelDetour(
   start: Vector2,
   goal: Vector2,
   clear: (a: Vector2, b: Vector2) => boolean,
   budget: { remaining: number },
+  approach = false,
 ) {
   const step = 0.08;
   const targetX = Math.round((goal.x - start.x) / step),
@@ -90,7 +95,20 @@ export function voxelDetour(
     best.set(node.x * 32768 + node.z, node.cost);
     minimum = Math.min(minimum, score);
   }
-  enqueue({ x: 0, z: 0, p: start, cost: 0 });
+  function trace(end: Vector2, from: Node) {
+    const path = [end];
+    let anchor = end;
+    for (let current = from; current.parent; current = current.parent) {
+      if (!clear(current.parent.p, anchor)) {
+        path.push(current.p);
+        anchor = current.p;
+      }
+    }
+    path.push(start);
+    return path.reverse();
+  }
+  let closest: Node = { x: 0, z: 0, p: start, cost: 0 };
+  enqueue(closest);
   while (open.size && budget.remaining > 0) {
     const bucket = open.get(minimum);
     if (!bucket) {
@@ -101,17 +119,9 @@ export function voxelDetour(
     if (!bucket.length) open.delete(minimum);
     if (!node || node.cost !== best.get(node.x * 32768 + node.z)) continue;
     budget.remaining--;
+    if (node.p.distanceToSquared(goal) < closest.p.distanceToSquared(goal)) closest = node;
     if (node.p.distanceToSquared(goal) <= 4 * step * step && clear(node.p, goal)) {
-      const path = [goal];
-      let anchor = goal;
-      for (let current = node; current.parent; current = current.parent) {
-        if (!clear(current.parent.p, anchor)) {
-          path.push(current.p);
-          anchor = current.p;
-        }
-      }
-      path.push(start);
-      return path.reverse();
+      return trace(goal, node);
     }
     for (let dx = -1; dx <= 1; dx++)
       for (let dz = -1; dz <= 1; dz++) {
@@ -123,5 +133,5 @@ export function voxelDetour(
         if (clear(node.p, p)) enqueue({ x, z, p, cost, parent: node });
       }
   }
-  return [];
+  return approach && closest.p.distanceTo(start) > MIN_APPROACH_M ? trace(closest.p, closest) : [];
 }

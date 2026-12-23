@@ -71,6 +71,28 @@ struct SimulatedSpatialSessionTests {
         #expect(next.id > first.id + 5)
         #expect(Date.now.timeIntervalSince(next.capturedAt) < 0.2)
     }
+
+    @Test func `a room scan holds camera frames back and the same stream resumes after it`() async throws {
+        await session.start()
+        let stream = session.cameraFrames()
+        var frames = stream.makeAsyncIterator()
+        _ = try #require(await frames.next())
+
+        let scan = session.makeScan()
+        scan.start()
+        let paused = Date.now
+        // One frame may have been under way when the scan began.
+        try await Task.sleep(for: .milliseconds(500))
+        scan.cancel()
+        let resumed = Date.now
+
+        var next = try #require(await frames.next())
+        if next.capturedAt < resumed {
+            #expect(next.capturedAt.timeIntervalSince(paused) < 0.1)
+            next = try #require(await frames.next())
+        }
+        #expect(next.capturedAt >= resumed)
+    }
 }
 
 @MainActor

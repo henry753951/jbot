@@ -59,7 +59,8 @@ public protocol SpatialSession: AnyObject, Observable, Sendable {
     var camera: any CameraControl { get }
 
     /// The newest camera frame each time the consumer asks for one, in either
-    /// camera mode; frames are produced only while someone listens. See
+    /// camera mode; frames are produced only while someone listens, and none
+    /// during a room scan, which needs the phone's whole compute budget. See
     /// `CameraFrame` for how long a frame may be held.
     func cameraFrames() -> AsyncStream<CameraFrame>
 
