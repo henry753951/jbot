@@ -102,7 +102,9 @@ dependencies (OpenCV for `jbot-sim-camera`) are exempt.
 
 ## Deploy
 
-Not yet verified on a JetBot; treat these steps as the plan.
+Steps 2 to 4 are verified on a JetBot with JetPack 4.5; the systemd units
+(step 5) and standalone mode are not. Self-calibration ran on it but its fit was
+rejected (32 % residual); until that is solved, measure `drive/params` by hand.
 
 1. Install uv on the robot: `curl -LsSf https://astral.sh/uv/install.sh | sh`.
    On glibc 2.27 the installer picks the static musl build of uv; that is

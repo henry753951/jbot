@@ -28,8 +28,9 @@ _RAMP_STEP: Final = 0.03
 _RAMP_HOLD_S: Final = 0.45
 _RAMP_STEPS_PAST_ONSET: Final = 3
 _MOVING_TURN_RATE_RPS: Final = 0.15
-# Test levels as fractions of the duty span between the deadband and max_duty.
-_LEVELS: Final = (0.2, 0.6, 1.0)
+# Test levels as fractions of the duty span between the deadband and max_duty. The deadband is
+# found turning on one wheel; starting straight with a phone on board takes clearly more.
+_LEVELS: Final = (0.4, 0.7, 1.0)
 _MIN_DUTY_SPAN: Final = 0.08
 _STRAIGHT_S: Final = 1.0
 _STRAIGHT_MAX_M: Final = 0.25
