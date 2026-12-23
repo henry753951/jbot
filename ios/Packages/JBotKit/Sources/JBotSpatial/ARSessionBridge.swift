@@ -60,6 +60,10 @@ final class ARSessionBridge: NSObject, ARSessionDelegate, CaptureFrameSink, Send
         }
     }
 
+    var isAwaitingMatch: Bool {
+        state.withLock(\.machine.isAwaitingMatch)
+    }
+
     var viewRotationAngle: Double? {
         state.withLock(\.viewRotationAngle)
     }

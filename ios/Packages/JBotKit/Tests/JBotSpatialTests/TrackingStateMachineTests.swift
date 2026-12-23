@@ -22,6 +22,21 @@ struct TrackingStateMachineTests {
         #expect(machine.update(.normal) == .tracking)
     }
 
+    @Test func `tracking that restarts without the map is not a match`() {
+        var machine = TrackingStateMachine()
+        machine.loadMap()
+        _ = machine.update(.limited(.initializing))
+        _ = machine.update(.limited(.relocalizing))
+        // As recorded on an iPhone when the session was re-run without its map.
+        #expect(machine.update(.limited(.initializing)) == .relocalizing)
+        #expect(machine.update(.normal) == .relocalizing)
+        #expect(machine.isAwaitingMatch)
+
+        _ = machine.update(.limited(.relocalizing))
+        #expect(machine.update(.normal) == .tracking)
+        #expect(!machine.isAwaitingMatch)
+    }
+
     @Test func `after matching, degraded tracking is limited and relocalizing is reported`() {
         var machine = TrackingStateMachine()
         machine.loadMap()
