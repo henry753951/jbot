@@ -9,15 +9,19 @@ import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 
 import { topics, usePublish, useTopic, useTopicSelector } from "../../sync";
+import { driveAvailability } from "../../ui/control";
 import { usePresence } from "../../ui/presence";
 import { Panel } from "../../ui/Panel";
 import { CameraCard } from "./CameraCard";
 import type { CameraView } from "./framing";
+import { SHORT_OF_GOAL_M } from "./navigator";
 import { SceneControls } from "./SceneControls";
+import type { MapTool } from "./SceneControls";
 import type { PickerOverlay } from "./ScenePicker";
 import { TrackingStatus } from "./TrackingStatus";
 import { useCameraFov } from "./useCameraFov";
 import { useCameraPicture, usePageVisible } from "./useCameraPicture";
+import { useTrip } from "./useTrip";
 import styles from "./MapView.module.css";
 
 // three.js is most of the bundle; loading it separately lets the controls
@@ -45,13 +49,21 @@ export function MapView() {
   const route = useTopic(topics.spatialRoutePreview);
   const publishRoute = usePublish(topics.spatialRoutePreview);
   const editing = !!map?.id && editRoom === map.id;
+  const [tool, setTool] = useState<MapTool>("plan");
+  const isNavigating = editing && tool === "go";
+  const trip = useTrip(isNavigating, () => publishRoute({ roomId: map?.id ?? "" }));
   const stops = route?.roomId === map?.id ? (route?.waypoints.length ?? 0) : 0;
   const width = stops && route ? Math.round((route.bodyWidthM || 0.18) * 100) : bodyWidth;
   const length = stops && route ? Math.round((route.bodyLengthM || 0.24) * 100) : bodyLength;
   const radius = cornerRadius(width, length);
   const clearance = stops && route ? Math.max(radius, route.clearanceM * 100) : radius + margin;
-  const [showSurface, setShowSurface] = useState(false);
-  const { phone } = usePresence();
+  const goal = route?.waypoints.at(-1);
+  const end = route?.path.at(-1);
+  const stopsShort = goal && end && Math.hypot(goal.x - end.x, goal.z - end.z) > SHORT_OF_GOAL_M;
+  const [showSurface, setShowSurface] = useState(true);
+  const presence = usePresence();
+  const { phone } = presence;
+  const driveBlocked = driveAvailability(useTopic(topics.controlState), presence);
   const visible = usePageVisible();
   const [follow, setFollow] = useState(false);
   const [view, setView] = useState<CameraView>("orbit");
@@ -71,6 +83,7 @@ export function MapView() {
   const overlay = useMemo<PickerOverlay>(() => ({ tooltip, announcer, keyboardRoot }), []);
 
   function finishRoute() {
+    if (trip.isBusy) trip.stop();
     setEditRoom("");
   }
 
@@ -103,6 +116,7 @@ export function MapView() {
               map={map}
               editor={{
                 editing,
+                navigation: trip.navigation,
                 radius: clearance / 100,
                 length: length / 100,
                 width: width / 100,
@@ -139,13 +153,17 @@ export function MapView() {
         <div className={styles.controls}>
           <SceneControls
             view={view}
-            editing={editing}
+            tool={editing ? tool : undefined}
             hasRoom={!!map?.id}
-            onEdit={(active) => {
-              if (!active) {
+            onTool={(next) => {
+              if (trip.isBusy) trip.stop();
+              if (!next) {
                 finishRoute();
                 return;
               }
+              // A trip starts from the robot; an earlier plan's stops have no part in it.
+              if (next === "go" && stops) publishRoute({ roomId: map?.id ?? "" });
+              setTool(next);
               setEditRoom(map?.id ?? "");
               report("");
               setFollow(false);
@@ -157,7 +175,10 @@ export function MapView() {
             }}
             onView={setView}
             follow={follow}
-            onFollow={setFollow}
+            onFollow={(on) => {
+              setFollow(on);
+              if (on) setView("orbit");
+            }}
             canFollow={hasPose}
             showFootprint={showFootprint}
             onShowFootprint={(show) => setFootprint({ ...footprint, [view]: show })}
@@ -191,14 +212,25 @@ export function MapView() {
           </div>
         )}
         {editing && (
-          <div className={styles.routeEditor}>
+          <div className={styles.routeEditor} data-beside-camera={isNavigating}>
             <div role="status" className={styles.routeTitle}>
               {notice ||
-                (stops
-                  ? stops === 1
-                    ? "1 waypoint · tap destination"
-                    : String(stops) + " waypoints · tap to extend"
-                  : "Preview · Check dimensions and tap start")}
+                trip.status ||
+                (isNavigating
+                  ? stops > 1
+                    ? busy
+                      ? "Finding a way…"
+                      : route?.noRoute
+                        ? "No safe way there · tap another place"
+                        : stopsShort
+                          ? "Blocked or not seen yet · will go closer and look"
+                          : "Ready · check the route, then drive"
+                    : "Tap where the robot should go"
+                  : stops
+                    ? stops === 1
+                      ? "1 waypoint · tap destination"
+                      : String(stops) + " waypoints · tap to extend"
+                    : "Preview · Check dimensions and tap start")}
             </div>
             {stops ? (
               <span className={styles.dimensions}>
@@ -239,11 +271,34 @@ export function MapView() {
               </div>
             )}
             <HStack gap={2}>
-              <Button size="sm" label="Undo" isDisabled={!stops} onClick={() => undo.current?.()} />
+              {isNavigating ? (
+                <Button
+                  size="sm"
+                  variant={trip.isBusy ? "destructive" : "primary"}
+                  label={trip.isBusy ? "Stop" : "Drive"}
+                  isLoading={trip.isStarting}
+                  isDisabled={
+                    !trip.isBusy && (driveBlocked !== null || stops < 2 || busy || route?.noRoute)
+                  }
+                  {...(driveBlocked && !trip.isBusy ? { tooltip: driveBlocked.title } : {})}
+                  onClick={() => {
+                    if (trip.isBusy) trip.stop();
+                    else void trip.start();
+                  }}
+                />
+              ) : (
+                <Button
+                  size="sm"
+                  label="Undo"
+                  isDisabled={!stops}
+                  onClick={() => undo.current?.()}
+                />
+              )}
               <Button
                 size="sm"
                 label="Clear route"
                 variant="ghost"
+                isDisabled={trip.isBusy}
                 onClick={() => {
                   report(
                     publishRoute({ roomId: editRoom }) ? "" : "Reconnect to clear the preview.",
@@ -254,7 +309,7 @@ export function MapView() {
             </HStack>
           </div>
         )}
-        {showPicture && !editing && <CameraCard picture={picture} />}
+        {showPicture && (!editing || isNavigating) && <CameraCard picture={picture} />}
       </div>
     </Panel>
   );

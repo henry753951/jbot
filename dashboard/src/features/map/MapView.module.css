@@ -154,6 +154,10 @@
   color: var(--color-text-error);
   font-weight: var(--font-weight-semibold);
 }
+/* The camera card stays in the other corner while driving. */
+.routeEditor[data-beside-camera="true"] {
+  justify-self: end;
+}
 .routeTitle {
   font-weight: var(--font-weight-semibold);
 }

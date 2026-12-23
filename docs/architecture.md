@@ -165,10 +165,12 @@ from costing latency or memory:
 
 The saved RoomPlan layout remains the base map. In tracking mode the iPhone can
 optionally sample scene depth at 5 Hz. Its HUD draws translucent range bands, contours and foreground edges
-from a 33 × 25 sensor grid. Missing samples and discontinuities are left open.
+from a 65 × 49 sensor grid. Missing samples and discontinuities are left open.
 A visible browser displaying live depth, editing a route or following a shared
 route renews `spatial/surface_interest` every two seconds. Hiding the voxel
 layer does not disable collision checking for an active preview.
+The first renewal turns depth on, so nobody has to reach a phone that is already
+mounted.
 While depth is enabled, the phone integrates samples locally even offline.
 Only a live lease (six seconds) enables publication of `spatial/surface_update`.
 Both topics are streams.
@@ -189,6 +191,11 @@ of the final patch is observable. On a missing revision or epoch change the view
 clears its replica and requests a snapshot on the next renewal. The viewer also
 expires silent replicas. A snapshot carries at most 48,000 bytes of cell keys.
 These are sampled surfaces. Unobserved cells have unknown occupancy.
+
+After relocalizing, the floor the phone sees can lie up to about 10 cm and a
+degree or two off the floor of the saved map. The dashboard fits a plane to the
+floor cells and moves all cells onto the map's floor before checking routes.
+What sticks out less than about 7 to 10 cm, such as a cable, counts as floor.
 
 The on-device detector reads `on_device_max_fps` (default 20, maximum 30).
 Remote frame encoding still uses `max_fps` (phone limit 15). Both reduce the
@@ -232,6 +239,22 @@ restarts. Losing the hub stops the motors through the command timeout; after
 reconnecting the mode is MANUAL unless e-stopped. The hub keeps the last
 `control/state` while the robot is offline; `hub/presence` says whether it is
 connected.
+
+### Driving to a tapped place
+
+The dashboard is the pilot. **Go to** plans from the robot's position to the
+tapped point against live depth, takes the robot into `AUTONOMOUS` and sends
+twists at 20 Hz while following the route (`Navigator` in
+`dashboard/src/features/map`). It stands still without a fresh pose or fresh
+depth, plans again when something enters the route, and hands the robot back in
+`MANUAL` when the trip ends. A goal that is blocked or unseen is approached: the
+robot drives to the closest reachable spot, faces the goal, looks, and plans
+again. Only the page that planned a route checks and changes it. If the page
+closes, the robot's command timeout stops the motors.
+
+A JetBot with a phone on it needs more power to start than to keep moving, so
+turns on the spot go in short pulses and a robot that does not start gets a
+rising push.
 
 ### Calibration
 

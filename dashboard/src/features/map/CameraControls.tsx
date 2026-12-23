@@ -11,6 +11,11 @@ import type { CameraView } from "./framing";
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
+/** From behind and above the robot, looking the way it faces. */
+const CHASE_POLAR = 1.05;
+/** Slower than the follow itself, so pulsed turns do not jerk the view. */
+const CHASE_TURN_RATE = 3;
+
 interface CameraControlsProps {
   bounds: Box3;
   frameKey: string;
@@ -48,6 +53,7 @@ export function CameraControls({
 }: CameraControlsProps) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const { size, invalidate } = useThree();
+  const dragging = useRef(false);
   const aspect = size.width / size.height;
   const animation = useRef({
     initialized: false,
@@ -104,6 +110,11 @@ export function CameraControls({
         flight.active = true;
         flight.following = true;
       }
+      if (view === "orbit") {
+        // Robot forward is (-sin, -cos) of its yaw, so straight behind it is the yaw itself.
+        end.theta = robot.current.rotation.y;
+        end.phi = CHASE_POLAR;
+      }
     }
     if (!flight.active && !following) return;
     // With reduced motion, view changes and follow cut instead of flying.
@@ -134,12 +145,22 @@ export function CameraControls({
       offset.setFromSpherical(current);
       flight.active = !done;
     }
+    let turning = false;
+    if (following && view === "orbit" && !flight.active && !dragging.current) {
+      const current = flight.orbit.setFromVector3(offset);
+      const turn = angleDelta(current.theta, end.theta);
+      turning = Math.abs(turn) > 0.002;
+      current.theta += reducedMotion.matches
+        ? turn
+        : turn * (1 - Math.exp(-Math.min(delta, 0.04) * CHASE_TURN_RATE));
+      offset.setFromSpherical(current);
+    }
     const moving = orbit.target.distanceToSquared(goal) > 1e-7;
     orbit.target.lerp(goal, moving && (flight.active || following) ? t : 1);
     camera.position.copy(orbit.target).add(offset);
     orbit.update();
     fitDepthRange(camera, orbit.target, bounds);
-    if (flight.active || moving) state.invalidate();
+    if (flight.active || moving || turning) state.invalidate();
   }, -2);
 
   const top = view === "top";
@@ -158,7 +179,12 @@ export function CameraControls({
       maxDistance={Math.max(80, (bounds.min.distanceTo(bounds.max) * 12) / Math.min(aspect, 1))}
       maxPolarAngle={Math.PI / 2 - 0.12}
       onStart={() => {
+        dragging.current = true;
         if (!top) animation.current.active = false;
+      }}
+      onEnd={() => {
+        dragging.current = false;
+        invalidate();
       }}
     />
   );
