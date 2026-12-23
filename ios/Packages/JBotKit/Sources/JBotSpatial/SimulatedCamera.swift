@@ -66,7 +66,7 @@ final class SimulatedCamera: Sendable {
         let start = clock.now
         let interval = Duration.seconds(1 / framesPerSecond)
         while !Task.isCancelled {
-            if frames.hasSubscribers {
+            if frames.wantsValues {
                 let index = Int((clock.now - start) / imageDuration) % images.count
                 if let frame = frame(of: index, pose: pose(), context: context) {
                     frames.yield(frame)

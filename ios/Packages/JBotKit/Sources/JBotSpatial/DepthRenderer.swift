@@ -13,6 +13,7 @@ final class DepthRenderer {
         let count: Int
         let layout: SIMD2<UInt32>
         let transform: simd_float4x4
+        let bounds: MeshBounds
 
         init?(_ anchor: ARMeshAnchor) {
             let vertices = anchor.geometry.vertices
@@ -25,6 +26,11 @@ final class DepthRenderer {
             count = faces.count * 3
             layout = SIMD2(UInt32(vertices.stride), UInt32(faces.bytesPerIndex))
             transform = anchor.transform
+            bounds = MeshBounds(
+                vertices: vertices.buffer.contents() + vertices.offset,
+                count: vertices.count,
+                stride: vertices.stride,
+            )
         }
 
         init?(grid: DepthGrid, device: any MTLDevice) {
@@ -40,6 +46,7 @@ final class DepthRenderer {
             count = index.count
             layout = SIMD2(UInt32(stride), 2)
             transform = matrix_identity_float4x4
+            bounds = MeshBounds(vertices: positions.contents(), count: mesh.vertices.count, stride: stride)
         }
     }
 
@@ -166,7 +173,9 @@ final class DepthRenderer {
         encoder.setFragmentBytes(&sensor, length: MemoryLayout.size(ofValue: sensor), index: 1)
         encoder.setFragmentTexture(depth ?? placeholder, index: 0)
         for patch in patches {
+            // The mesh covers everywhere the phone has been; the screen shows a small part.
             var transform = clipFromWorld * patch.transform
+            guard patch.bounds.mayBeVisible(clipFromLocal: transform) else { continue }
             var layout = patch.layout
             encoder.setVertexBuffer(patch.vertices, offset: patch.offset, index: 0)
             encoder.setVertexBuffer(patch.indices, offset: 0, index: 1)
