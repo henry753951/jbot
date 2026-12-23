@@ -147,6 +147,13 @@ private struct RootView: View {
             ScanFlowView(spatial: spatial) { isScanPresented = false }
         }
         .task { await connector.run() }
+        // Lets a Mac hand over the hub's token when it launches the app on a phone that is
+        // already mounted, e.g. with `devicectl`; like the other clients, from JBOT_HUB_TOKEN.
+        .onChange(of: connector.status, initial: true) { _, status in
+            if status == .tokenRequired, let token = ProcessInfo.processInfo.environment["JBOT_HUB_TOKEN"] {
+                connector.setToken(token)
+            }
+        }
         .task { await control.run() }
         .task { await spatial.start() }
         .task { await PosePublisher.run(from: spatial.poseSource, to: sync) }
@@ -154,8 +161,9 @@ private struct RootView: View {
         .task { await perception.run() }
         .task { await SurfacePublisher().run(from: spatial, to: sync) }
         // The phone rides on the robot; a locked screen would stop the pose stream.
-        .onChange(of: sync.state == .connected, initial: true) { _, isConnected in
-            UIApplication.shared.isIdleTimerDisabled = isConnected
+        // Finding the map takes a while of looking around without touching the screen.
+        .onChange(of: sync.state == .connected || spatial.tracking == .relocalizing, initial: true) { _, staysAwake in
+            UIApplication.shared.isIdleTimerDisabled = staysAwake
         }
     }
 

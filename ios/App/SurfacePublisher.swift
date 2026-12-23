@@ -6,10 +6,18 @@ import JBotSync
 final class SurfacePublisher {
     private var expires: ContinuousClock.Instant = .now
     private var snapshot = false
+    private var offersDepth = false
 
     func run(from spatial: any SpatialSession, to sync: SyncClient) async {
         let interest = Task {
             for await request in sync.subscribe(Topics.spatialSurfaceInterest) {
+                // The phone may be out of reach on the robot, so a viewer asking for the surface
+                // turns depth on, once: switching it off here sticks while that viewer stays.
+                if expires <= .now { offersDepth = true }
+                if offersDepth, spatial.supportsDepth, spatial.tracking == .tracking {
+                    offersDepth = false
+                    spatial.depthEnabled = true
+                }
                 snapshot = snapshot || request.needsSnapshot || expires <= .now
                 expires = .now + .seconds(6)
             }

@@ -5,8 +5,9 @@ import JBotContracts
 public struct DepthGrid: Sendable {
     public var roomID: UUID?
     var frameTime: TimeInterval?
-    public static let columns = 33
-    public static let rows = 25
+    /// About one ray per 5 cm cell at 3 m.
+    public static let columns = 65
+    public static let rows = 49
     public let distances: [Float]
     public let sensorSize: CGSize
     public let angle: Double
